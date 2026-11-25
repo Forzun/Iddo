@@ -1,0 +1,53 @@
+---
+title: "Designing a notebook that writes itself"
+description: "Why I stopped scattering notes across twelve apps and built one quiet place for blogs, system design and half-finished ideas."
+date: 2026-11-25
+category: Writing
+tags:
+  - writing
+  - mdx
+  - nextjs
+draft: false
+---
+
+There is a specific kind of guilt that comes from having **forty-seven drafts** scattered across Notion, Apple Notes and a folder called `misc-final-v3`.
+
+So I built this: a single page that lists everything I'm thinking about, and a button that drops me straight into an MDX file.
+
+## The rules
+
+I gave myself three rules and immediately broke two of them.
+
+1. Every idea starts as a file, not a thought.
+2. If it isn't written down, it isn't real.
+3. There are no rules.
+
+The third rule is doing a lot of work.
+
+> A notebook should feel like a desk, not a filing cabinet. Messy is fine. Empty is not.
+
+## Why MDX
+
+Markdown gives me the boring parts — headings, lists, links. MDX gives me the escape hatch: when a post needs a live chart, a toggle, or a custom callout, I don't have to fight the format.
+
+```ts
+type Entry = {
+  title: string
+  category: "Writing" | "System Design" | "Ideas" | "Notes"
+  tags: string[]
+}
+```
+
+<Callout type="tip">
+
+The editor compiles MDX in the browser as you type. If the preview breaks, you get the actual compiler error instead of a silent white screen.
+
+</Callout>
+
+## What comes next
+
+- A `/now` page that updates itself
+- Backlinks between entries
+- An RSS feed nobody asked for
+
+For now, this is enough. It's a place to put things.

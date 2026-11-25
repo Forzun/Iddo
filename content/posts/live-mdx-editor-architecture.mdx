@@ -1,0 +1,65 @@
+---
+title: "The architecture behind a live MDX editor"
+description: "A walk through the filesystem-backed content pipeline: read files on the server, compile in the browser, save through a route handler."
+date: 2026-11-24
+category: System Design
+tags:
+  - architecture
+  - mdx
+  - systems
+  - nextjs
+draft: false
+---
+
+Most personal sites treat content as immutable at runtime. You write a file, commit it, deploy it. This site takes a slightly different bet: **the browser is allowed to write to disk**.
+
+Here's the whole system in one diagram-shaped list.
+
+## The pieces
+
+| Layer | Responsibility | Where it lives |
+| --- | --- | --- |
+| Content | Raw `.mdx` files + frontmatter | `content/posts/` |
+| Read | Parse frontmatter, compute reading time | `lib/posts.ts` |
+| Render | Compile MDX to React | `components/mdx-remote.tsx` |
+| Edit | Split-pane editor + live preview | `components/editor/` |
+| Write | Validate and persist the file | `app/api/posts/route.ts` |
+
+## Reading is boring on purpose
+
+The server simply reads the directory on every request:
+
+```ts
+const files = await fs.readdir(POSTS_DIR)
+const posts = await Promise.all(
+  files.map((file) => fs.readFile(path.join(POSTS_DIR, file), "utf8"))
+)
+```
+
+No database, no cache invalidation, no migrations. The filesystem is the source of truth, and `force-dynamic` keeps it honest.
+
+## Writing needs a little paranoia
+
+The save route is the only place that touches the disk, so it does three checks before anything hits `fs.writeFile`:
+
+1. Reject empty titles.
+2. Normalise the slug to `[a-z0-9-]`.
+3. Refuse to clobber an existing entry.
+
+<Callout type="warning">
+
+This is a personal tool running locally. If you deploy it publicly, put an auth check in front of the write route before anything else.
+
+</Callout>
+
+## Why compile twice?
+
+The preview uses the same compiler as the real page — just in the browser. That means what you see while writing is exactly what ships, including custom components and GFM tables.
+
+> Two call sites, one compiler. Duplication is fine when the behaviour must match.
+
+## The trade-off
+
+Every design decision here optimises for **one author, one machine**. That makes it fast and tiny. It also means there is no multi-user story, no conflict resolution, and no undo beyond `git`.
+
+For a notebook, that's a feature.
