@@ -1,15 +1,9 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
+import { Link } from "next-view-transitions"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-} from "motion/react"
-import {
-  ArrowUpRight,
   BadgeCheck,
   Clock,
   Search,
@@ -60,12 +54,13 @@ function Pill({
   return (
     <button
       type="button"
+      data-highlight-pill
       onClick={onClick}
       className={cn(
         "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
         active
           ? "border-primary bg-primary text-primary-foreground"
-          : "border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+          : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground"
       )}
     >
       {children}
@@ -73,23 +68,210 @@ function Pill({
   )
 }
 
-export function PostFeed({ posts }: { posts: PostMeta[] }) {
-  const reduceMotion = useReducedMotion()
-  const [isFollowing, setIsFollowing] = React.useState(false)
-  const followingRef = React.useRef(false)
-  const pointerX = useMotionValue(0)
-  const pointerY = useMotionValue(0)
-  const smoothX = useSpring(pointerX, {
-    stiffness: 500,
-    damping: 40,
-    mass: 0.4,
-  })
-  const smoothY = useSpring(pointerY, {
-    stiffness: 500,
-    damping: 40,
-    mass: 0.4,
-  })
+type HighlightRect = { x: number; y: number; width: number; height: number }
 
+function HoverHighlight({
+  selector,
+  persistOnGap = false,
+  className,
+  highlightClassName,
+  resetKey,
+  children,
+}: {
+  selector: string
+  persistOnGap?: boolean
+  className?: string
+  highlightClassName: string
+  resetKey?: string
+  children: React.ReactNode
+}) {
+  const reduceMotion = useReducedMotion()
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const [highlight, setHighlight] = React.useState<HighlightRect | null>(null)
+  const hoveredRef = React.useRef<HTMLElement | null>(null)
+  const highlightRef = React.useRef<HighlightRect | null>(null)
+  const pointerRef = React.useRef<{ x: number; y: number } | null>(null)
+
+  const applyHover = React.useCallback((element: HTMLElement | null) => {
+    const container = containerRef.current
+
+    if (!element || !container) {
+      if (hoveredRef.current === null) return
+
+      hoveredRef.current = null
+      highlightRef.current = null
+      setHighlight(null)
+      return
+    }
+
+    const containerRect = container.getBoundingClientRect()
+    const rect = element.getBoundingClientRect()
+    const next = {
+      x: rect.left - containerRect.left,
+      y: rect.top - containerRect.top,
+      width: rect.width,
+      height: rect.height,
+    }
+    const previous = highlightRef.current
+    const unchanged =
+      element === hoveredRef.current &&
+      previous &&
+      Math.abs(previous.x - next.x) < 0.5 &&
+      Math.abs(previous.y - next.y) < 0.5 &&
+      Math.abs(previous.width - next.width) < 0.5 &&
+      Math.abs(previous.height - next.height) < 0.5
+
+    if (unchanged) return
+
+    hoveredRef.current = element
+    highlightRef.current = next
+    setHighlight(next)
+  }, [])
+
+  const handlePointerMove = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "touch") return
+
+      pointerRef.current = { x: event.clientX, y: event.clientY }
+
+      const element = (event.target as HTMLElement).closest<HTMLElement>(
+        selector
+      )
+
+      if (element) {
+        applyHover(element)
+      } else if (!persistOnGap) {
+        applyHover(null)
+      }
+    },
+    [applyHover, persistOnGap, selector]
+  )
+
+  const handlePointerLeave = React.useCallback(() => {
+    pointerRef.current = null
+    applyHover(null)
+  }, [applyHover])
+
+  React.useEffect(() => {
+    pointerRef.current = null
+    applyHover(null)
+  }, [applyHover, resetKey])
+
+  React.useEffect(() => {
+    const container = containerRef.current
+
+    if (!container) return
+
+    const syncHover = () => {
+      const point = pointerRef.current
+
+      if (!point) return
+
+      const element = document.elementFromPoint(point.x, point.y)
+      const match = element?.closest<HTMLElement>(selector) ?? null
+
+      if (match && container.contains(match)) {
+        applyHover(match)
+      } else if (!persistOnGap) {
+        applyHover(null)
+      }
+    }
+
+    window.addEventListener("scroll", syncHover, { passive: true })
+    window.addEventListener("resize", syncHover)
+    container.addEventListener("scroll", syncHover, { passive: true })
+
+    return () => {
+      window.removeEventListener("scroll", syncHover)
+      window.removeEventListener("resize", syncHover)
+      container.removeEventListener("scroll", syncHover)
+    }
+  }, [applyHover, persistOnGap, selector])
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn("relative isolate", className)}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      <FloatingHighlight
+        highlight={highlight}
+        reduceMotion={reduceMotion}
+        className={highlightClassName}
+      />
+      {children}
+    </div>
+  )
+}
+
+function FloatingHighlight({
+  highlight,
+  reduceMotion,
+  className,
+}: {
+  highlight: HighlightRect | null
+  reduceMotion: boolean | null
+  className: string
+}) {
+  return (
+    <AnimatePresence>
+      {highlight ? (
+        <motion.div
+          data-slot="hover-highlight"
+          aria-hidden
+          initial={
+            reduceMotion
+              ? false
+              : {
+                  opacity: 0,
+                  scale: 0.985,
+                  x: highlight.x,
+                  y: highlight.y,
+                  width: highlight.width,
+                  height: highlight.height,
+                }
+          }
+          animate={{
+            opacity: 1,
+            scale: 1,
+            x: highlight.x,
+            y: highlight.y,
+            width: highlight.width,
+            height: highlight.height,
+          }}
+          exit={
+            reduceMotion
+              ? undefined
+              : {
+                  opacity: 0,
+                  scale: 0.985,
+                  transition: { duration: 0.14, ease: "easeOut" },
+                }
+          }
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : {
+                  type: "spring",
+                  stiffness: 420,
+                  damping: 36,
+                  mass: 0.7,
+                  opacity: { duration: 0.16, ease: "easeOut" },
+                  scale: { duration: 0.16, ease: "easeOut" },
+                }
+          }
+          className={cn(
+            "pointer-events-none absolute top-0 left-0 -z-10",
+            className
+          )}
+        />
+      ) : null}
+    </AnimatePresence>
+  )
+}
+
+export function PostFeed({ posts }: { posts: PostMeta[] }) {
   const [activeCategory, setActiveCategory] = React.useState("Latest")
   const [sort, setSort] = React.useState<Sort>("newest")
   const [query, setQuery] = React.useState("")
@@ -141,48 +323,15 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
     })
   }, [posts, activeCategory, activeTag, query, sort])
 
-  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "touch") return
-
-    const overPost = (event.target as HTMLElement).closest("article")
-
-    if (!overPost) {
-      if (followingRef.current) {
-        followingRef.current = false
-        setIsFollowing(false)
-      }
-      return
-    }
-
-    const rect = event.currentTarget.getBoundingClientRect()
-    const nextX = event.clientX - rect.left
-    const nextY = event.clientY - rect.top
-
-    if (!followingRef.current) {
-      followingRef.current = true
-      setIsFollowing(true)
-      pointerX.jump(nextX)
-      pointerY.jump(nextY)
-      smoothX.jump(nextX)
-      smoothY.jump(nextY)
-      return
-    }
-
-    pointerX.set(nextX)
-    pointerY.set(nextY)
-  }
-
-  function handlePointerLeave() {
-    if (!followingRef.current) return
-
-    followingRef.current = false
-    setIsFollowing(false)
-  }
-
   return (
     <div className="mt-10">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <HoverHighlight
+          selector="[data-highlight-pill]"
+          persistOnGap
+          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          highlightClassName="rounded-full bg-muted"
+        >
           <Pill
             active={activeCategory === "Latest"}
             onClick={() => setActiveCategory("Latest")}
@@ -200,12 +349,13 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
           ))}
           <button
             type="button"
+            data-highlight-pill
             onClick={() => setShowFilters((value) => !value)}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
               showFilters || activeTag
                 ? "border-foreground/30 bg-foreground/10 text-foreground"
-                : "border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+                : "border-border/70 bg-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             <SlidersHorizontal className="size-3.5" />
@@ -216,7 +366,7 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
               </span>
             ) : null}
           </button>
-        </div>
+        </HoverHighlight>
 
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -224,7 +374,7 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search notes, systems, ideas..."
-            className="h-10 w-full rounded-full border border-border/70 bg-card/60 pr-10 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/40 focus:bg-card"
+            className="h-10 w-full rounded-full border border-border/70 bg-muted pr-10 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/40"
           />
           {query ? (
             <button
@@ -292,36 +442,12 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
         ) : null}
       </div>
 
-      <div
-        className="relative mt-2"
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
+      <HoverHighlight
+        selector="article"
+        className="mt-2"
+        highlightClassName="rounded-xl bg-foreground/5 ring-1 ring-border/70"
+        resetKey={`${activeCategory}|${sort}|${query}|${activeTag ?? ""}`}
       >
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute top-0 left-0 z-20"
-          style={{
-            x: reduceMotion ? pointerX : smoothX,
-            y: reduceMotion ? pointerY : smoothY,
-          }}
-        >
-          <div className="absolute -translate-x-1/2 -translate-y-1/2">
-            <motion.div
-              data-slot="post-cursor"
-              initial={false}
-              animate={{
-                opacity: isFollowing ? 1 : 0,
-                scale: isFollowing ? 1 : 0.8,
-              }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
-              className="flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium whitespace-nowrap text-background shadow-lg shadow-black/40"
-            >
-              <ArrowUpRight className="size-3.5" />
-              Read
-            </motion.div>
-          </div>
-        </motion.div>
-
         {filtered.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed border-border/70 px-6 py-16 text-center">
             <p className="text-sm font-medium">Nothing here yet.</p>
@@ -338,29 +464,18 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
         ) : (
           <div className="divide-y divide-border/60">
             {filtered.map((post) => (
-              <motion.article
+              <article
                 key={post.slug}
-                initial="rest"
-                animate="rest"
-                whileHover="hover"
-                variants={{
-                  rest: { y: 0 },
-                  hover: { y: reduceMotion ? 0 : -3 },
-                }}
-                transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                className="group relative -mx-4 rounded-xl px-4 py-6 transition-colors hover:bg-card/40"
+                data-slug={post.slug}
+                className="relative -mx-4 rounded-xl px-4 py-6"
               >
-                <span
-                  aria-hidden
-                  className="absolute top-1/2 left-0 h-10 w-0.5 -translate-y-1/2 scale-y-50 rounded-full bg-foreground/40 opacity-0 transition-all duration-200 group-hover:scale-y-100 group-hover:opacity-100"
-                />
                 <Link
                   href={`/posts/${post.slug}`}
                   className="absolute inset-0 z-0"
                   aria-label={post.title}
                 />
 
-                <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground transition-colors group-hover:underline group-hover:decoration-muted-foreground group-hover:underline-offset-4">
+                <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
                   {post.title}
                 </h2>
                 <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
@@ -397,11 +512,11 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
                     </button>
                   ))}
                 </div>
-              </motion.article>
+              </article>
             ))}
           </div>
         )}
-      </div>
+      </HoverHighlight>
     </div>
   )
 }

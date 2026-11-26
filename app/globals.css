@@ -83,37 +83,56 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    /* surfaces */
+    --sidebar-bg: #181817;
+    --main-bg: #121212;
+    --input-bg: #1f1f1f;
+    --btn-bg: #121212;
+    --badge-bg: #101e29;
+
+    /* borders */
+    --btn-border: #2f2f2f;
+    --divider: #262626;
+
+    /* text */
+    --text-primary: #d9d9d9;
+    --text-secondary: #c9c9c9;
+    --text-muted: #979797;
+    --text-placeholder: #7d7d7d;
+    --text-dim: #737373;
+    --text-badge: #0086fa;
+
+    --background: var(--main-bg);
+    --foreground: var(--text-primary);
+    --card: var(--sidebar-bg);
+    --card-foreground: var(--text-primary);
+    --popover: var(--sidebar-bg);
+    --popover-foreground: var(--text-primary);
+    --primary: var(--text-primary);
+    --primary-foreground: var(--main-bg);
+    --secondary: var(--input-bg);
+    --secondary-foreground: var(--text-secondary);
+    --muted: var(--input-bg);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--input-bg);
+    --accent-foreground: var(--text-primary);
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.922 0 0);
-    --sidebar-primary-foreground: oklch(0.205 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --border: var(--divider);
+    --input: var(--btn-border);
+    --ring: var(--text-dim);
+    --chart-1: var(--text-primary);
+    --chart-2: var(--text-secondary);
+    --chart-3: var(--text-muted);
+    --chart-4: var(--text-dim);
+    --chart-5: var(--text-badge);
+    --sidebar: var(--sidebar-bg);
+    --sidebar-foreground: var(--text-secondary);
+    --sidebar-primary: var(--text-primary);
+    --sidebar-primary-foreground: var(--main-bg);
+    --sidebar-accent: var(--input-bg);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--divider);
+    --sidebar-ring: var(--text-dim);
 }
 
 @layer base {
@@ -341,4 +360,12 @@
 .editor-surface::placeholder {
   color: var(--muted-foreground);
   opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

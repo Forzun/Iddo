@@ -1,8 +1,7 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { Link, useTransitionRouter } from "next-view-transitions"
 import { evaluate } from "@mdx-js/mdx"
 import * as runtime from "react/jsx-runtime"
 import remarkGfm from "remark-gfm"
@@ -93,7 +92,7 @@ function FormatButton({
 }
 
 export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
-  const router = useRouter()
+  const router = useTransitionRouter()
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
 
   const [title, setTitle] = React.useState(initial?.title ?? "")
@@ -327,7 +326,6 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
       setBaseline(snapshot)
       setSaved(true)
       router.push(`/posts/${data.post.slug}`)
-      router.refresh()
     } catch {
       setError("Network error — is the dev server running?")
     } finally {
@@ -345,7 +343,6 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     try {
       await fetch(`/api/posts/${initial.slug}`, { method: "DELETE" })
       router.push("/")
-      router.refresh()
     } catch {
       setError("Could not delete this entry.")
       setDeleting(false)
