@@ -27,6 +27,8 @@ export default async function WritePage({
         tags: post.meta.tags,
         category: post.meta.category,
         draft: post.meta.draft,
+        font: post.meta.font,
+        cover: post.meta.cover,
         content: post.content,
       }
     : null

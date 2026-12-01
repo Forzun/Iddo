@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import { Link, useTransitionRouter } from "next-view-transitions"
 import { evaluate } from "@mdx-js/mdx"
 import * as runtime from "react/jsx-runtime"
@@ -29,10 +30,12 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Type,
 } from "lucide-react"
 
 import { mdxComponents } from "@/components/mdx-content"
 import { Button, buttonVariants } from "@/components/interior/button"
+import { POST_FONTS, type PostFont } from "@/lib/fonts"
 import {
   countImages,
   IMAGE_ACCEPT,
@@ -52,6 +55,8 @@ export type EditorInitialPost = {
   tags: string[]
   category: string
   draft: boolean
+  font: PostFont
+  cover: string
   content: string
 }
 
@@ -106,6 +111,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
   const router = useTransitionRouter()
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const imageInputRef = React.useRef<HTMLInputElement>(null)
+  const coverInputRef = React.useRef<HTMLInputElement>(null)
 
   const [title, setTitle] = React.useState(initial?.title ?? "")
   const [description, setDescription] = React.useState(
@@ -116,12 +122,15 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
   const [tagsText, setTagsText] = React.useState(initial?.tags.join(", ") ?? "")
   const [slug, setSlug] = React.useState(initial?.slug ?? "")
   const [draft, setDraft] = React.useState(initial?.draft ?? false)
+  const [font, setFont] = React.useState<PostFont>(initial?.font ?? "sans")
+  const [cover, setCover] = React.useState(initial?.cover ?? "")
   const [content, setContent] = React.useState(initial?.content ?? STARTER)
   const [slugTouched, setSlugTouched] = React.useState(Boolean(initial))
 
   const [mode, setMode] = React.useState<Mode>("split")
   const [saving, setSaving] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
+  const [uploadingCover, setUploadingCover] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
@@ -156,6 +165,8 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     tagsText,
     slug,
     draft,
+    font,
+    cover,
     content,
   })
   const [baseline, setBaseline] = React.useState(snapshot)
@@ -318,31 +329,18 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     imageInputRef.current?.click()
   }
 
-  async function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-
-    if (!file) return
-
+  async function uploadImage(file: File): Promise<string | null> {
     if (!isAllowedImageType(file.type)) {
       setError("Only PNG, JPEG, WebP, GIF, and AVIF images can be uploaded.")
-      return
+      return null
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
       setError(
         `Images must be ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB or smaller.`
       )
-      return
+      return null
     }
-
-    if (countImages(content) >= MAX_IMAGES) {
-      setError(`You can add up to ${MAX_IMAGES} images per entry.`)
-      return
-    }
-
-    setUploading(true)
-    setError(null)
 
     try {
       const form = new FormData()
@@ -359,21 +357,74 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
 
       if (!response.ok || !data.url) {
         setError(data.error ?? "Could not upload this image.")
-        return
+        return null
       }
 
+      return data.url
+    } catch {
+      setError("Network error — is the dev server running?")
+      return null
+    }
+  }
+
+  async function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+
+    if (!file) return
+
+    if (countImages(content) >= MAX_IMAGES) {
+      setError(`You can add up to ${MAX_IMAGES} images per entry.`)
+      return
+    }
+
+    setUploading(true)
+    setError(null)
+
+    const url = await uploadImage(file)
+
+    if (url) {
       const alt =
         file.name
           .replace(/\.[^.]+$/, "")
           .replace(/[[\]]/g, "")
           .trim() || "image"
 
-      insertAtCursor(`![${alt}](${data.url})`, true)
-    } catch {
-      setError("Network error — is the dev server running?")
-    } finally {
-      setUploading(false)
+      insertAtCursor(`![${alt}](${url})`, true)
     }
+
+    setUploading(false)
+  }
+
+  function handleCoverClick() {
+    if (uploadingCover) return
+
+    setError(null)
+    coverInputRef.current?.click()
+  }
+
+  async function handleCoverChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+
+    if (!file) return
+
+    setUploadingCover(true)
+    setError(null)
+
+    const url = await uploadImage(file)
+
+    if (url) {
+      setCover(url)
+      setSaved(false)
+    }
+
+    setUploadingCover(false)
+  }
+
+  function removeCover() {
+    setCover("")
+    setSaved(false)
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -438,6 +489,8 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
           tags,
           slug,
           draft,
+          font,
+          cover,
           content,
           previousSlug: initial?.slug,
         }),
@@ -589,6 +642,70 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
           className="mt-2.5 w-full bg-transparent text-sm text-muted-foreground outline-none placeholder:text-muted-foreground/40"
         />
 
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          {cover ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-2">
+              <div className="relative h-16 w-24 overflow-hidden rounded-lg border border-border/60">
+                <Image
+                  src={cover}
+                  alt="Cover preview"
+                  fill
+                  sizes="96px"
+                  className="object-cover"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] text-muted-foreground">
+                  Cover image
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCoverClick}
+                    disabled={uploadingCover}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground hover:underline disabled:opacity-50"
+                  >
+                    {uploadingCover ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <ImagePlus className="size-3" />
+                    )}
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    onClick={removeCover}
+                    className="text-[11px] text-muted-foreground transition-colors hover:text-destructive"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCoverClick}
+              disabled={uploadingCover}
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-dashed border-border/70 px-3 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-60"
+            >
+              {uploadingCover ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <ImagePlus className="size-3.5" />
+              )}
+              Add cover image
+            </button>
+          )}
+          <input
+            ref={coverInputRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            className="hidden"
+            onChange={handleCoverChange}
+          />
+        </div>
+
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <label className="flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/50 px-2.5">
             <Folder className="size-3.5 text-muted-foreground" />
@@ -603,6 +720,29 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
               {categories.map((item) => (
                 <option key={item} value={item} className="bg-background">
                   {item}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex h-9 items-center gap-1.5 rounded-lg border border-border/60 bg-card/50 px-2.5">
+            <Type className="size-3.5 text-muted-foreground" />
+            <select
+              value={font}
+              onChange={(event) => {
+                setFont(event.target.value as PostFont)
+                setSaved(false)
+              }}
+              aria-label="Body font"
+              className="bg-transparent text-xs text-foreground outline-none"
+            >
+              {POST_FONTS.map((item) => (
+                <option
+                  key={item.value}
+                  value={item.value}
+                  className="bg-background"
+                >
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -815,7 +955,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
                   </pre>
                 </div>
               ) : (
-                <div className="mdx">
+                <div className="mdx" data-post-font={font}>
                   {previewNode ?? (
                     <p className="text-sm text-muted-foreground">Compiling…</p>
                   )}

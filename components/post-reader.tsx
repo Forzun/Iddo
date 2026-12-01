@@ -3,12 +3,13 @@
 import * as React from "react"
 import { usePathname } from "next/navigation"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { ALargeSmall, X } from "lucide-react"
+import { X } from "lucide-react"
 
+import type { PostFont } from "@/lib/fonts"
 import { cn } from "@/lib/utils"
 
 type ReaderSize = "sm" | "md" | "lg" | "xl"
-type ReaderFont = "sans" | "serif"
+type ReaderFont = "post" | "sans" | "serif"
 
 type Heading = {
   id: string
@@ -23,6 +24,11 @@ const SCALE: Record<ReaderSize, string> = {
   lg: "1.08",
   xl: "1.16",
 }
+const READER_FONTS: { value: ReaderFont; label: string }[] = [
+  { value: "post", label: "Post" },
+  { value: "sans", label: "Sans" },
+  { value: "serif", label: "Serif" },
+]
 const SIZE_KEY = "iddo:reader-size"
 const FONT_KEY = "iddo:reader-font"
 
@@ -32,6 +38,52 @@ function slugify(value: string) {
     .trim()
     .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
     .replace(/^-+|-+$/g, "")
+}
+
+function ProgressRing({
+  progress,
+  size = 22,
+  stroke = 2,
+}: {
+  progress: number
+  size?: number
+  stroke?: number
+}) {
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference * (1 - Math.min(1, Math.max(0, progress)))
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0 -rotate-90"
+      aria-hidden
+    >
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity={0.18}
+        strokeWidth={stroke}
+      />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        className="transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none"
+      />
+    </svg>
+  )
 }
 
 function FontControls({
@@ -47,7 +99,7 @@ function FontControls({
 }) {
   const scale = Math.round(Number(SCALE[size]) * 100)
   const stepClass =
-    "grid h-8 flex-1 place-items-center rounded-lg border border-border/70 text-xs font-medium transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+    "grid h-8 place-items-center rounded-lg border border-border/70 px-2 text-xs font-medium transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
 
   return (
     <div className="space-y-3">
@@ -61,7 +113,7 @@ function FontControls({
             onClick={() => onSize(-1)}
             disabled={size === SIZES[0]}
             aria-label="Decrease text size"
-            className={stepClass}
+            className={cn(stepClass, "flex-1")}
           >
             A−
           </button>
@@ -73,7 +125,7 @@ function FontControls({
             onClick={() => onSize(1)}
             disabled={size === SIZES[SIZES.length - 1]}
             aria-label="Increase text size"
-            className={stepClass}
+            className={cn(stepClass, "flex-1")}
           >
             A+
           </button>
@@ -84,38 +136,38 @@ function FontControls({
         <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
           Typeface
         </p>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onFont("sans")}
-            aria-pressed={font === "sans"}
-            className={cn(
-              stepClass,
-              font === "sans" && "border-foreground/40 bg-muted text-foreground"
-            )}
-          >
-            Sans
-          </button>
-          <button
-            type="button"
-            onClick={() => onFont("serif")}
-            aria-pressed={font === "serif"}
-            className={cn(
-              stepClass,
-              "font-serif",
-              font === "serif" &&
-                "border-foreground/40 bg-muted text-foreground"
-            )}
-          >
-            Serif
-          </button>
+        <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+          {READER_FONTS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => onFont(item.value)}
+              aria-pressed={font === item.value}
+              className={cn(
+                stepClass,
+                item.value === "serif" && "font-serif",
+                font === item.value &&
+                  "border-foreground/40 bg-muted text-foreground"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>
   )
 }
 
-export function PostReader({ children }: { children: React.ReactNode }) {
+export function PostReader({
+  title,
+  font: postFont,
+  children,
+}: {
+  title: string
+  font: PostFont
+  children: React.ReactNode
+}) {
   const pathname = usePathname()
   const reduceMotion = useReducedMotion()
   const contentRef = React.useRef<HTMLDivElement>(null)
@@ -124,8 +176,10 @@ export function PostReader({ children }: { children: React.ReactNode }) {
   const [headings, setHeadings] = React.useState<Heading[]>([])
   const [activeId, setActiveId] = React.useState("")
   const [size, setSize] = React.useState<ReaderSize>("md")
-  const [font, setFont] = React.useState<ReaderFont>("sans")
-  const [open, setOpen] = React.useState(false)
+  const [font, setFont] = React.useState<ReaderFont>("post")
+  const [collapsed, setCollapsed] = React.useState(true)
+  const [hidden, setHidden] = React.useState(false)
+  const [panelOpen, setPanelOpen] = React.useState(false)
 
   React.useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -136,8 +190,11 @@ export function PostReader({ children }: { children: React.ReactNode }) {
         }
 
         const storedFont = window.localStorage.getItem(FONT_KEY)
-        if (storedFont === "sans" || storedFont === "serif") {
-          setFont(storedFont)
+        if (
+          storedFont &&
+          READER_FONTS.some((item) => item.value === storedFont)
+        ) {
+          setFont(storedFont as ReaderFont)
         }
       } catch {
         /* storage may be unavailable */
@@ -237,6 +294,9 @@ export function PostReader({ children }: { children: React.ReactNode }) {
   }, [headings])
 
   const percent = Math.round(progress * 100)
+  const barTransition = reduceMotion
+    ? { duration: 0 }
+    : ({ type: "spring", stiffness: 320, damping: 40, mass: 0.4 } as const)
 
   function changeSize(delta: number) {
     const index = SIZES.indexOf(size)
@@ -261,6 +321,32 @@ export function PostReader({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function expand() {
+    setHidden(false)
+    setCollapsed(false)
+
+    if (window.matchMedia("(max-width: 1279px)").matches) {
+      setPanelOpen(true)
+    }
+  }
+
+  function collapse() {
+    setCollapsed(true)
+    setPanelOpen(false)
+  }
+
+  function hide() {
+    setHidden(true)
+    setCollapsed(true)
+    setPanelOpen(false)
+  }
+
+  function show() {
+    setHidden(false)
+    setCollapsed(true)
+    setPanelOpen(false)
+  }
+
   function scrollToHeading(
     event: React.MouseEvent<HTMLAnchorElement>,
     id: string
@@ -278,7 +364,12 @@ export function PostReader({ children }: { children: React.ReactNode }) {
       block: "start",
     })
     setActiveId(id)
-    setOpen(false)
+    setPanelOpen(false)
+
+    if (window.matchMedia("(max-width: 1279px)").matches) {
+      setCollapsed(true)
+    }
+
     window.history.replaceState(null, "", `#${id}`)
   }
 
@@ -293,80 +384,74 @@ export function PostReader({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5"
-      >
-        <div
-          className="h-full origin-left bg-foreground/70 will-change-transform"
-          style={{ transform: `scaleX(${progress})` }}
-        />
-      </div>
+      {!hidden && !collapsed ? (
+        <aside className="fixed top-24 right-6 z-30 hidden w-56 xl:block">
+          <div className="space-y-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] tracking-wide text-muted-foreground uppercase">
+                  Progress
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-medium tabular-nums">
+                    {percent}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={collapse}
+                    aria-label="Close reading tools"
+                    className="grid size-5 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+                <motion.div
+                  initial={false}
+                  animate={{ width: `${percent}%` }}
+                  transition={barTransition}
+                  className="h-full rounded-full bg-foreground/40"
+                />
+              </div>
+            </div>
 
-      <aside className="fixed top-24 right-6 z-30 hidden w-56 xl:block">
-        <div className="space-y-5">
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-[10px] tracking-wide text-muted-foreground uppercase">
-                Progress
-              </span>
-              <span className="text-sm font-medium tabular-nums">
-                {percent}%
-              </span>
-            </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-foreground/40"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
+            {headings.length > 0 ? (
+              <nav aria-label="On this page">
+                <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
+                  On this page
+                </p>
+                <ul className="mt-2 max-h-[45vh] overflow-y-auto border-l border-border/70">
+                  {headings.map((heading) => (
+                    <li key={heading.id}>
+                      <a
+                        href={`#${heading.id}`}
+                        onClick={(event) => scrollToHeading(event, heading.id)}
+                        style={{
+                          paddingLeft: `${(heading.level - 1) * 10 + 12}px`,
+                        }}
+                        className={cn(
+                          "-ml-px block border-l-2 py-1 pr-2 text-[12px] leading-snug transition-colors",
+                          activeId === heading.id
+                            ? "border-foreground text-foreground"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {heading.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
+
+            {controls}
           </div>
-
-          {headings.length > 0 ? (
-            <nav aria-label="On this page">
-              <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-                On this page
-              </p>
-              <ul className="mt-2 max-h-[45vh] overflow-y-auto border-l border-border/70">
-                {headings.map((heading) => (
-                  <li key={heading.id}>
-                    <a
-                      href={`#${heading.id}`}
-                      onClick={(event) => scrollToHeading(event, heading.id)}
-                      style={{
-                        paddingLeft: `${(heading.level - 1) * 10 + 12}px`,
-                      }}
-                      className={cn(
-                        "-ml-px block border-l-2 py-1 pr-2 text-[12px] leading-snug transition-colors",
-                        activeId === heading.id
-                          ? "border-foreground text-foreground"
-                          : "border-transparent text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {heading.text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
-
-          {controls}
-        </div>
-      </aside>
-
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label="Reading tools"
-        aria-expanded={open}
-        className="fixed right-5 bottom-5 z-50 grid size-11 place-items-center rounded-full border border-border bg-card text-foreground shadow-lg transition-colors hover:bg-muted xl:hidden"
-      >
-        {open ? <X className="size-5" /> : <ALargeSmall className="size-5" />}
-      </button>
+        </aside>
+      ) : null}
 
       <AnimatePresence>
-        {open ? (
+        {!hidden && !collapsed && panelOpen ? (
           <motion.div
             key="reader-panel"
             initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
@@ -379,9 +464,19 @@ export function PostReader({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium">Reading</span>
-              <span className="text-sm font-medium tabular-nums">
-                {percent}%
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium tabular-nums">
+                  {percent}%
+                </span>
+                <button
+                  type="button"
+                  onClick={collapse}
+                  aria-label="Close reading tools"
+                  className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
@@ -425,10 +520,49 @@ export function PostReader({ children }: { children: React.ReactNode }) {
         ) : null}
       </AnimatePresence>
 
+      {!hidden ? (
+        <div
+          className={cn(
+            "fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card/95 py-1.5 pr-4 pl-2 shadow-xl backdrop-blur",
+            collapsed ? "flex" : "flex xl:hidden"
+          )}
+        >
+          <button
+            type="button"
+            onClick={hide}
+            aria-label="Hide reading progress"
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/10 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-3" />
+          </button>
+          <button
+            type="button"
+            onClick={expand}
+            aria-label={`Open reading tools, ${percent}% read`}
+            className="flex min-w-0 items-center gap-2.5 rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <span className="max-w-[55vw] truncate text-xs font-medium sm:max-w-xs">
+              {title}
+            </span>
+            <ProgressRing progress={progress} />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={show}
+          aria-label="Show reading progress"
+          className="fixed right-5 bottom-5 z-50 grid size-10 place-items-center rounded-full border border-border bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground"
+        >
+          <ProgressRing progress={progress} size={20} />
+        </button>
+      )}
+
       <div
         ref={contentRef}
         data-reader-size={size}
         data-reader-font={font}
+        data-post-font={postFont}
         style={{ "--reader-scale": SCALE[size] } as React.CSSProperties}
         className="mdx mt-8"
       >

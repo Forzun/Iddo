@@ -3,6 +3,7 @@ import path from "node:path"
 import matter from "gray-matter"
 
 import { countImages, MAX_IMAGES } from "@/lib/images"
+import { DEFAULT_POST_FONT, isPostFont, type PostFont } from "@/lib/fonts"
 import { isValidSlug, slugify } from "@/lib/slug"
 
 export { isValidSlug, slugify } from "@/lib/slug"
@@ -17,6 +18,8 @@ export type PostMeta = {
   tags: string[]
   category: string
   draft: boolean
+  font: PostFont
+  cover: string
   readingTime: number
 }
 
@@ -33,6 +36,8 @@ export type PostInput = {
   tags: string[]
   category: string
   draft: boolean
+  font?: PostFont
+  cover?: string
   content: string
   previousSlug?: string
 }
@@ -92,6 +97,8 @@ function parsePost(slug: string, raw: string): Post {
       tags: toStringArray(data.tags),
       category: typeof data.category === "string" ? data.category : "Writing",
       draft: data.draft === true,
+      font: isPostFont(data.font) ? data.font : DEFAULT_POST_FONT,
+      cover: typeof data.cover === "string" ? data.cover : "",
       readingTime: readingTime(content),
     },
     content: content.trim(),
@@ -170,6 +177,8 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
 
   await fs.mkdir(POSTS_DIR, { recursive: true })
 
+  const cover = input.cover?.trim() ?? ""
+
   const frontmatter = {
     title: input.title.trim(),
     description: input.description.trim(),
@@ -177,6 +186,8 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     category: input.category || "Writing",
     tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     draft: Boolean(input.draft),
+    font: input.font && isPostFont(input.font) ? input.font : DEFAULT_POST_FONT,
+    ...(cover ? { cover } : {}),
   }
 
   const file = matter.stringify(input.content.trim() + "\n", frontmatter)
@@ -195,6 +206,8 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     tags: frontmatter.tags,
     category: frontmatter.category,
     draft: frontmatter.draft,
+    font: frontmatter.font,
+    cover,
     readingTime: readingTime(input.content),
   }
 }

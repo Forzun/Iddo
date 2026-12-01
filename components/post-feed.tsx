@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import { Link } from "next-view-transitions"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { BadgeCheck, Clock, Search, SlidersHorizontal, X } from "lucide-react"
@@ -474,42 +475,58 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
                   aria-label={post.title}
                 />
 
-                <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
-                  {post.title}
-                </h2>
-                <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                  {post.description}
-                </p>
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
+                      {post.title}
+                    </h2>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                      {post.description}
+                    </p>
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                  <AuthorBadge />
-                  <span className="text-border">/</span>
-                  <span>{formatDate(post.date)}</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="size-3" />
-                    {post.readingTime} min
-                  </span>
-                  {post.draft ? (
-                    <span className="rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      Draft
-                    </span>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                      <AuthorBadge />
+                      <span className="text-border">/</span>
+                      <span>{formatDate(post.date)}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="size-3" />
+                        {post.readingTime} min
+                      </span>
+                      {post.draft ? (
+                        <span className="rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Draft
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-foreground/80">
+                        {post.category}
+                      </span>
+                      {post.tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setActiveTag(tag)}
+                          className="rounded-md border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {post.cover ? (
+                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted sm:h-20 sm:w-28">
+                      <Image
+                        src={post.cover}
+                        alt=""
+                        fill
+                        sizes="(min-width: 640px) 112px, 80px"
+                        className="object-cover"
+                      />
+                    </div>
                   ) : null}
-                </div>
-
-                <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-foreground/80">
-                    {post.category}
-                  </span>
-                  {post.tags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setActiveTag(tag)}
-                      className="rounded-md border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-                    >
-                      {tag}
-                    </button>
-                  ))}
                 </div>
               </article>
             ))}

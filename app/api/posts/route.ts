@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { countImages, MAX_IMAGES } from "@/lib/images"
+import { isPostFont } from "@/lib/fonts"
 import { postExists, savePost, slugify } from "@/lib/posts"
 
 export const runtime = "nodejs"
@@ -74,6 +75,8 @@ export async function POST(request: Request) {
       category: typeof body.category === "string" ? body.category : "Writing",
       date: typeof body.date === "string" ? body.date : "",
       draft: body.draft === true,
+      font: isPostFont(body.font) ? body.font : undefined,
+      cover: typeof body.cover === "string" ? body.cover : "",
       tags: toStringArray(body.tags),
       content,
       previousSlug,

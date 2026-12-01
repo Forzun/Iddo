@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Link } from "next-view-transitions"
 import { notFound } from "next/navigation"
 import { ArrowLeft, Clock, PenLine } from "lucide-react"
@@ -88,6 +89,19 @@ export default async function PostPage({
           </Link>
         </div>
 
+        {post.meta.cover ? (
+          <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl border border-border/60 bg-muted">
+            <Image
+              src={post.meta.cover}
+              alt={post.meta.title}
+              fill
+              preload
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="object-cover"
+            />
+          </div>
+        ) : null}
+
         <article className="pt-10">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-medium text-foreground/80">
@@ -126,7 +140,11 @@ export default async function PostPage({
 
           <hr className="mt-8 border-border/60" />
 
-          <PostReader>
+          <PostReader
+            key={post.meta.slug}
+            title={post.meta.title}
+            font={post.meta.font}
+          >
             <Mdx source={post.content} />
           </PostReader>
         </article>

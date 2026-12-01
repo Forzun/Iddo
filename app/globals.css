@@ -183,6 +183,18 @@
   line-height: 1.8;
 }
 
+.mdx[data-post-font="serif"] {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+.mdx[data-post-font="mono"] {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.mdx[data-reader-font="sans"] {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
 .mdx[data-reader-font="serif"] {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
 }
