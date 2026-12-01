@@ -944,6 +944,17 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
             </div>
 
             <div className="flex-1 overflow-auto p-6">
+              {cover ? (
+                <div className="relative mb-6 aspect-[16/9] overflow-hidden rounded-xl border border-border/60 bg-muted">
+                  <Image
+                    src={cover}
+                    alt={title.trim() || "Cover image"}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 600px"
+                    className="object-cover"
+                  />
+                </div>
+              ) : null}
               {previewError ? (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   <p className="mb-1 flex items-center gap-1.5 font-medium">
