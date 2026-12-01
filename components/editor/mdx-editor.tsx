@@ -544,12 +544,13 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link href="/" className="flex shrink-0 items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-lg bg-foreground text-background">
-                <Sparkles className="size-3.5" strokeWidth={2.5} />
-              </span>
-              <span className="hidden text-sm font-semibold tracking-tight sm:inline">
-                Iddo
-              </span>
+              <Image
+                            src="/iddo.avif"
+                            alt=""
+                            width={28}
+                            height={28}
+                            className="size-full object-cover rounded-md"
+                          />
             </Link>
             <span className="hidden h-4 w-px bg-border sm:block" />
             <span className="hidden truncate text-xs text-muted-foreground sm:inline">
