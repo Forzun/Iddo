@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { countImages, MAX_IMAGES } from "@/lib/images"
 import { postExists, savePost, slugify } from "@/lib/posts"
 
 export const runtime = "nodejs"
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   }
 
   const title = typeof body.title === "string" ? body.title : ""
+  const content = typeof body.content === "string" ? body.content : ""
   const previousSlug =
     typeof body.previousSlug === "string" && body.previousSlug.length > 0
       ? body.previousSlug
@@ -48,6 +50,13 @@ export async function POST(request: Request) {
     )
   }
 
+  if (countImages(content) > MAX_IMAGES) {
+    return NextResponse.json(
+      { error: `Entries can include up to ${MAX_IMAGES} images.` },
+      { status: 400 }
+    )
+  }
+
   const editingSameSlug = previousSlug === slug
 
   if (!editingSameSlug && (await postExists(slug))) {
@@ -61,13 +70,12 @@ export async function POST(request: Request) {
     const meta = await savePost({
       slug,
       title,
-      description:
-        typeof body.description === "string" ? body.description : "",
+      description: typeof body.description === "string" ? body.description : "",
       category: typeof body.category === "string" ? body.category : "Writing",
       date: typeof body.date === "string" ? body.date : "",
       draft: body.draft === true,
       tags: toStringArray(body.tags),
-      content: typeof body.content === "string" ? body.content : "",
+      content,
       previousSlug,
     })
 

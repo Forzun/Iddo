@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, Clock, PenLine } from "lucide-react"
 
 import { Mdx } from "@/components/mdx-remote"
+import { PostReader } from "@/components/post-reader"
 import { SiteHeader } from "@/components/site-header"
 import { buttonVariants } from "@/components/interior/button"
 import { getAllPosts, getPost } from "@/lib/posts"
@@ -125,9 +126,9 @@ export default async function PostPage({
 
           <hr className="mt-8 border-border/60" />
 
-          <div className="mdx mt-8">
+          <PostReader>
             <Mdx source={post.content} />
-          </div>
+          </PostReader>
         </article>
 
         <nav className="mt-16 grid gap-3 border-t border-border/60 pt-8 sm:grid-cols-2">

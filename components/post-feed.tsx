@@ -3,13 +3,7 @@
 import * as React from "react"
 import { Link } from "next-view-transitions"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import {
-  BadgeCheck,
-  Clock,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react"
+import { BadgeCheck, Clock, Search, SlidersHorizontal, X } from "lucide-react"
 
 import type { PostMeta } from "@/lib/posts"
 import { siteConfig } from "@/lib/site"
@@ -36,8 +30,13 @@ function AuthorBadge() {
       <span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background ring-2 ring-background">
         {siteConfig.author.charAt(0).toUpperCase()}
       </span>
-      <span className="font-medium text-foreground/85">{siteConfig.author}</span>
-      <BadgeCheck className="size-3.5 text-muted-foreground" strokeWidth={2.5} />
+      <span className="font-medium text-foreground/85">
+        {siteConfig.author}
+      </span>
+      <BadgeCheck
+        className="size-3.5 text-muted-foreground"
+        strokeWidth={2.5}
+      />
     </div>
   )
 }
@@ -329,7 +328,7 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
         <HoverHighlight
           selector="[data-highlight-pill]"
           persistOnGap
-          className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex [scrollbar-width:none] items-center gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden"
           highlightClassName="rounded-full bg-muted"
         >
           <Pill
@@ -374,7 +373,7 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search notes, systems, ideas..."
-            className="h-10 w-full rounded-full border border-border/70 bg-muted pr-10 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/40"
+            className="h-10 w-full rounded-full border border-border/70 bg-muted pr-10 pl-9 text-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus:border-foreground/40"
           />
           {query ? (
             <button

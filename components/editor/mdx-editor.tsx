@@ -17,6 +17,7 @@ import {
   FileText,
   Folder,
   Heading2,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -32,6 +33,13 @@ import {
 
 import { mdxComponents } from "@/components/mdx-content"
 import { Button, buttonVariants } from "@/components/interior/button"
+import {
+  countImages,
+  IMAGE_ACCEPT,
+  isAllowedImageType,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGES,
+} from "@/lib/images"
 import { categories } from "@/lib/site"
 import { slugify } from "@/lib/slug"
 import { cn } from "@/lib/utils"
@@ -72,10 +80,12 @@ function today() {
 function FormatButton({
   label,
   onClick,
+  disabled,
   children,
 }: {
   label: string
   onClick: () => void
+  disabled?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -84,7 +94,8 @@ function FormatButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      disabled={disabled}
+      className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
     >
       {children}
     </button>
@@ -94,9 +105,12 @@ function FormatButton({
 export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
   const router = useTransitionRouter()
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+  const imageInputRef = React.useRef<HTMLInputElement>(null)
 
   const [title, setTitle] = React.useState(initial?.title ?? "")
-  const [description, setDescription] = React.useState(initial?.description ?? "")
+  const [description, setDescription] = React.useState(
+    initial?.description ?? ""
+  )
   const [date, setDate] = React.useState(initial?.date ?? today())
   const [category, setCategory] = React.useState(initial?.category ?? "Writing")
   const [tagsText, setTagsText] = React.useState(initial?.tags.join(", ") ?? "")
@@ -107,6 +121,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
 
   const [mode, setMode] = React.useState<Mode>("split")
   const [saving, setSaving] = React.useState(false)
+  const [uploading, setUploading] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
@@ -129,6 +144,9 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     [content]
   )
   const minutes = Math.max(1, Math.round(words / 200))
+
+  const imageCount = React.useMemo(() => countImages(content), [content])
+  const imageLimitReached = imageCount >= MAX_IMAGES
 
   const snapshot = JSON.stringify({
     title,
@@ -244,6 +262,118 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
       element.focus()
       element.setSelectionRange(start + prefix.length, start + prefix.length)
     })
+  }
+
+  function insertAtCursor(text: string, block = false) {
+    const element = textareaRef.current
+    const current = element?.value ?? content
+    const start = element?.selectionStart ?? current.length
+    const end = element?.selectionEnd ?? start
+    let insert = text
+
+    if (block) {
+      const before = current.slice(0, start)
+      const after = current.slice(end)
+      const prefix =
+        before === "" || before.endsWith("\n\n")
+          ? ""
+          : before.endsWith("\n")
+            ? "\n"
+            : "\n\n"
+      const suffix =
+        after === "" || after.startsWith("\n\n")
+          ? ""
+          : after.startsWith("\n")
+            ? "\n"
+            : "\n\n"
+
+      insert = `${prefix}${text}${suffix}`
+    }
+
+    const next = current.slice(0, start) + insert + current.slice(end)
+
+    setContent(next)
+    setSaved(false)
+
+    requestAnimationFrame(() => {
+      const field = textareaRef.current
+
+      if (!field) return
+
+      field.focus()
+      const cursor = start + insert.length
+      field.setSelectionRange(cursor, cursor)
+    })
+  }
+
+  function handleImageClick() {
+    if (uploading) return
+
+    if (imageLimitReached) {
+      setError(`You can add up to ${MAX_IMAGES} images per entry.`)
+      return
+    }
+
+    setError(null)
+    imageInputRef.current?.click()
+  }
+
+  async function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+
+    if (!file) return
+
+    if (!isAllowedImageType(file.type)) {
+      setError("Only PNG, JPEG, WebP, GIF, and AVIF images can be uploaded.")
+      return
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError(
+        `Images must be ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB or smaller.`
+      )
+      return
+    }
+
+    if (countImages(content) >= MAX_IMAGES) {
+      setError(`You can add up to ${MAX_IMAGES} images per entry.`)
+      return
+    }
+
+    setUploading(true)
+    setError(null)
+
+    try {
+      const form = new FormData()
+      form.append("file", file)
+
+      const response = await fetch("/api/uploads", {
+        method: "POST",
+        body: form,
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        url?: string
+        error?: string
+      }
+
+      if (!response.ok || !data.url) {
+        setError(data.error ?? "Could not upload this image.")
+        return
+      }
+
+      const alt =
+        file.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[[\]]/g, "")
+          .trim() || "image"
+
+      insertAtCursor(`![${alt}](${data.url})`, true)
+    } catch {
+      setError("Network error — is the dev server running?")
+    } finally {
+      setUploading(false)
+    }
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -487,7 +617,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
                 setDate(event.target.value)
                 setSaved(false)
               }}
-              className="bg-transparent text-xs text-foreground outline-none [color-scheme:light] dark:[color-scheme:dark]"
+              className="bg-transparent text-xs text-foreground [color-scheme:light] outline-none dark:[color-scheme:dark]"
             />
           </label>
 
@@ -548,11 +678,8 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
       >
         {mode !== "preview" ? (
           <div className="flex min-h-[66vh] flex-col overflow-hidden rounded-xl border border-border/60 bg-card/30">
-            <div className="flex items-center gap-0.5 border-b border-border/60 px-2 py-1.5">
-              <FormatButton
-                label="Heading"
-                onClick={() => prefixLine("## ")}
-              >
+            <div className="flex [scrollbar-width:none] items-center gap-0.5 overflow-x-auto border-b border-border/60 px-2 py-1.5 [&::-webkit-scrollbar]:hidden">
+              <FormatButton label="Heading" onClick={() => prefixLine("## ")}>
                 <Heading2 className="size-3.5" />
               </FormatButton>
               <FormatButton
@@ -604,6 +731,25 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
               >
                 <Minus className="size-3.5" />
               </FormatButton>
+              <span className="mx-1 h-4 w-px bg-border" />
+              <FormatButton
+                label={`Add image (${imageCount}/${MAX_IMAGES})`}
+                disabled={uploading || imageLimitReached}
+                onClick={handleImageClick}
+              >
+                {uploading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <ImagePlus className="size-3.5" />
+                )}
+              </FormatButton>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept={IMAGE_ACCEPT}
+                className="hidden"
+                onChange={handleImageChange}
+              />
             </div>
 
             <textarea
@@ -621,11 +767,16 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
 
             <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
               <span>
-                {words} words · {minutes} min read
+                {words} words · {minutes} min read ·{" "}
+                <span
+                  className={
+                    imageCount > MAX_IMAGES ? "text-destructive" : undefined
+                  }
+                >
+                  {imageCount}/{MAX_IMAGES} images
+                </span>
               </span>
-              <span className="hidden sm:inline">
-                Tab indents · ⌘S saves
-              </span>
+              <span className="hidden sm:inline">Tab indents · ⌘S saves</span>
             </div>
           </div>
         ) : null}

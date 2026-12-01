@@ -2,6 +2,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import matter from "gray-matter"
 
+import { countImages, MAX_IMAGES } from "@/lib/images"
 import { isValidSlug, slugify } from "@/lib/slug"
 
 export { isValidSlug, slugify } from "@/lib/slug"
@@ -161,6 +162,10 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
 
   if (!input.title.trim()) {
     throw new Error("A title is required.")
+  }
+
+  if (countImages(input.content) > MAX_IMAGES) {
+    throw new Error(`Entries can include up to ${MAX_IMAGES} images.`)
   }
 
   await fs.mkdir(POSTS_DIR, { recursive: true })

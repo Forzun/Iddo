@@ -179,8 +179,12 @@
 
 .mdx {
   color: color-mix(in oklab, var(--foreground) 88%, transparent);
-  font-size: 0.95rem;
+  font-size: calc(0.95rem * var(--reader-scale, 1));
   line-height: 1.8;
+}
+
+.mdx[data-reader-font="serif"] {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
 }
 
 .mdx > * + * {
@@ -200,24 +204,24 @@
 
 .mdx h1 {
   margin-top: 2.5rem;
-  font-size: 1.9rem;
+  font-size: calc(1.9rem * var(--reader-scale, 1));
 }
 
 .mdx h2 {
   margin-top: 2.5rem;
   padding-bottom: 0.4rem;
-  font-size: 1.5rem;
+  font-size: calc(1.5rem * var(--reader-scale, 1));
   border-bottom: 1px solid var(--border);
 }
 
 .mdx h3 {
   margin-top: 2rem;
-  font-size: 1.2rem;
+  font-size: calc(1.2rem * var(--reader-scale, 1));
 }
 
 .mdx h4 {
   margin-top: 1.5rem;
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--reader-scale, 1));
 }
 
 .mdx p {
@@ -298,7 +302,7 @@
   border: 1px solid var(--border);
   background: oklch(0.12 0 0);
   padding: 1rem 1.15rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--reader-scale, 1));
   line-height: 1.7;
 }
 
@@ -330,7 +334,7 @@
 .mdx table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--reader-scale, 1));
 }
 
 .mdx th,
