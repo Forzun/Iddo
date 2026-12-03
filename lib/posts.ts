@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { countImages, MAX_IMAGES } from "@/lib/images"
 import { DEFAULT_POST_FONT, isPostFont, type PostFont } from "@/lib/fonts"
 import { isValidSlug, slugify } from "@/lib/slug"
+import { siteConfig } from "@/lib/site"
 
 export { isValidSlug, slugify } from "@/lib/slug"
 
@@ -76,6 +77,13 @@ const authorSelect = {
   },
 } as const
 
+const iddoAuthor: PostAuthor = {
+  id: "iddo",
+  name: siteConfig.author,
+  image: siteConfig.logo,
+  handle: null,
+}
+
 function toDateString(value: Date): string {
   return value.toISOString().slice(0, 10)
 }
@@ -110,7 +118,7 @@ function toPostMeta(row: PostRow): PostMeta {
     cover: row.cover ?? "",
     readingTime: row.readingTime,
     authorId: row.authorId,
-    author: row.author,
+    author: row.welcome ? iddoAuthor : row.author,
   }
 }
 

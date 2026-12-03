@@ -17,9 +17,13 @@ const fontMono = Geist_Mono({
 export const metadata: Metadata = {
   title: {
     default: siteConfig.title,
-    template: `%s — ${siteConfig.name}`,
+    template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  icons: {
+    icon: [{ url: siteConfig.logo, type: "image/avif" }],
+    shortcut: siteConfig.logo,
+  },
 }
 
 export default function RootLayout({

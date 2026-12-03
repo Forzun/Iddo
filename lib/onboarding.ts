@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma"
 import { ensureUserHandle } from "@/lib/profiles"
+import { siteConfig } from "@/lib/site"
 
 const WELCOME_CONTENT = `# Welcome to Iddo
 
-Iddo is a shared notebook for thoughts, projects, and ideas.
+Iddo is a personal notebook for thoughts, projects, and ideas.
 
 This is your first entry. Edit it, delete it, or use it as a starting point.
 
@@ -48,7 +49,7 @@ export async function initializeUserWorkspace(user: {
       draft: false,
       welcome: true,
       font: "sans",
-      cover: "/iddo.avif",
+      cover: siteConfig.logo,
       readingTime: 2,
       authorId: user.id,
     },
