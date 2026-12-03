@@ -2,13 +2,18 @@
 
 import * as React from "react"
 import Image from "next/image"
+import { Link } from "next-view-transitions"
 import { useRouter } from "next/navigation"
 import { Loader2, LogIn, LogOut } from "lucide-react"
 
 import { Button } from "@/components/interior/button"
 import { authClient } from "@/lib/auth-client"
 
-export function AuthButton() {
+export function AuthButton({
+  callbackURL = "/",
+}: {
+  callbackURL?: string
+} = {}) {
   const router = useRouter()
   const { data: session, isPending } = authClient.useSession()
   const [busy, setBusy] = React.useState(false)
@@ -35,7 +40,7 @@ export function AuthButton() {
           try {
             await authClient.signIn.social({
               provider: "google",
-              callbackURL: "/",
+              callbackURL,
             })
           } finally {
             setBusy(false)
@@ -57,22 +62,28 @@ export function AuthButton() {
 
   return (
     <div className="flex items-center gap-1.5">
-      <span className="relative grid size-7 place-items-center overflow-hidden rounded-full border border-border bg-muted text-[11px] font-semibold text-muted-foreground">
-        {session.user.image ? (
-          <Image
-            src={session.user.image}
-            alt=""
-            fill
-            sizes="28px"
-            className="object-cover"
-          />
-        ) : (
-          initial
-        )}
-      </span>
-      <span className="hidden max-w-24 truncate text-xs font-medium text-muted-foreground sm:inline">
-        {session.user.name}
-      </span>
+      <Link
+        href="/profile"
+        title="Your profile"
+        className="flex min-w-0 items-center gap-1.5 rounded-full transition-opacity hover:opacity-80"
+      >
+        <span className="relative grid size-7 place-items-center overflow-hidden rounded-full border border-border bg-muted text-[11px] font-semibold text-muted-foreground">
+          {session.user.image ? (
+            <Image
+              src={session.user.image}
+              alt=""
+              fill
+              sizes="28px"
+              className="object-cover"
+            />
+          ) : (
+            initial
+          )}
+        </span>
+        <span className="hidden max-w-24 truncate text-xs font-medium text-muted-foreground sm:inline">
+          {session.user.name}
+        </span>
+      </Link>
       <Button
         variant="ghost"
         size="icon-sm"

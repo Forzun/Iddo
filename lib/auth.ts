@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { nextCookies } from "better-auth/next-js"
 
+import { initializeUserWorkspace } from "./onboarding"
 import { prisma } from "./prisma"
 
 export const auth = betterAuth({
@@ -20,10 +21,11 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          await prisma.post.updateMany({
-            where: { authorId: null },
-            data: { authorId: user.id },
-          })
+          try {
+            await initializeUserWorkspace(user)
+          } catch (error) {
+            console.error("Failed to initialize user profile", error)
+          }
         },
       },
     },

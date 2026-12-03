@@ -28,9 +28,8 @@ function formatDate(date: string) {
 function AuthorBadge({ author }: { author: PostMeta["author"] }) {
   const name = author?.name ?? siteConfig.author
   const initial = name.charAt(0).toUpperCase()
-
-  return (
-    <div className="flex items-center gap-1.5">
+  const content = (
+    <>
       <span className="relative grid size-5 place-items-center overflow-hidden rounded-full bg-foreground text-[10px] font-bold text-background ring-2 ring-background">
         {author?.image ? (
           <Image
@@ -49,8 +48,21 @@ function AuthorBadge({ author }: { author: PostMeta["author"] }) {
         className="size-3.5 text-muted-foreground"
         strokeWidth={2.5}
       />
-    </div>
+    </>
   )
+
+  if (author?.handle) {
+    return (
+      <Link
+        href={`/u/${author.handle}`}
+        className="relative z-10 flex items-center gap-1.5 transition-colors hover:text-foreground"
+      >
+        {content}
+      </Link>
+    )
+  }
+
+  return <div className="flex items-center gap-1.5">{content}</div>
 }
 
 function Pill({
@@ -282,7 +294,13 @@ function FloatingHighlight({
   )
 }
 
-export function PostFeed({ posts }: { posts: PostMeta[] }) {
+export function PostFeed({
+  posts,
+  showAuthor = true,
+}: {
+  posts: PostMeta[]
+  showAuthor?: boolean
+}) {
   const [activeCategory, setActiveCategory] = React.useState("Latest")
   const [sort, setSort] = React.useState<Sort>("newest")
   const [query, setQuery] = React.useState("")
@@ -496,13 +514,22 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                      <AuthorBadge author={post.author} />
-                      <span className="text-border">/</span>
+                      {showAuthor ? (
+                        <>
+                          <AuthorBadge author={post.author} />
+                          <span className="text-border">/</span>
+                        </>
+                      ) : null}
                       <span>{formatDate(post.date)}</span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3" />
                         {post.readingTime} min
                       </span>
+                      {post.welcome ? (
+                        <span className="rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Start here
+                        </span>
+                      ) : null}
                       {post.draft ? (
                         <span className="rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           Draft

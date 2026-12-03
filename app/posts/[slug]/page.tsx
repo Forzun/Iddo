@@ -8,7 +8,7 @@ import { PostReader } from "@/components/post-reader"
 import { SiteHeader } from "@/components/site-header"
 import { buttonVariants } from "@/components/interior/button"
 import { getServerSession } from "@/lib/auth-server"
-import { getAllPosts, getPost } from "@/lib/posts"
+import { getAllPosts, getPost, getPostsByAuthor } from "@/lib/posts"
 import { siteConfig } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
@@ -68,7 +68,9 @@ export default async function PostPage({
   }
 
   const isOwner = Boolean(session && post.meta.authorId === session.user.id)
-  const posts = await getAllPosts({ viewerId: session?.user.id })
+  const posts = post.meta.authorId
+    ? await getPostsByAuthor(post.meta.authorId, { viewerId: session?.user.id })
+    : await getAllPosts()
   const currentIndex = posts.findIndex((item) => item.meta.slug === slug)
   const newer = currentIndex > 0 ? posts[currentIndex - 1] : null
   const older =
@@ -121,20 +123,40 @@ export default async function PostPage({
             <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-medium text-foreground/80">
               {post.meta.category}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              {post.meta.author?.image ? (
-                <span className="relative size-4 overflow-hidden rounded-full bg-muted">
-                  <Image
-                    src={post.meta.author.image}
-                    alt=""
-                    fill
-                    sizes="16px"
-                    className="object-cover"
-                  />
-                </span>
-              ) : null}
-              {post.meta.author?.name ?? siteConfig.author}
-            </span>
+            {post.meta.author?.handle ? (
+              <Link
+                href={`/u/${post.meta.author.handle}`}
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+              >
+                {post.meta.author.image ? (
+                  <span className="relative size-4 overflow-hidden rounded-full bg-muted">
+                    <Image
+                      src={post.meta.author.image}
+                      alt=""
+                      fill
+                      sizes="16px"
+                      className="object-cover"
+                    />
+                  </span>
+                ) : null}
+                {post.meta.author.name}
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                {post.meta.author?.image ? (
+                  <span className="relative size-4 overflow-hidden rounded-full bg-muted">
+                    <Image
+                      src={post.meta.author.image}
+                      alt=""
+                      fill
+                      sizes="16px"
+                      className="object-cover"
+                    />
+                  </span>
+                ) : null}
+                {post.meta.author?.name ?? siteConfig.author}
+              </span>
+            )}
             <span className="text-border">•</span>
             <span>{formatDate(post.meta.date)}</span>
             <span className="text-border">•</span>

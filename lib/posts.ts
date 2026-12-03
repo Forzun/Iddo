@@ -9,6 +9,7 @@ export type PostAuthor = {
   id: string
   name: string
   image: string | null
+  handle: string | null
 }
 
 export type PostMeta = {
@@ -19,6 +20,7 @@ export type PostMeta = {
   tags: string[]
   category: string
   draft: boolean
+  welcome: boolean
   font: PostFont
   cover: string
   readingTime: number
@@ -55,6 +57,7 @@ type PostRow = {
   tags: string[]
   category: string
   draft: boolean
+  welcome: boolean
   font: string
   cover: string | null
   readingTime: number
@@ -68,6 +71,7 @@ const authorSelect = {
       id: true,
       name: true,
       image: true,
+      handle: true,
     },
   },
 } as const
@@ -101,6 +105,7 @@ function toPostMeta(row: PostRow): PostMeta {
     tags: row.tags,
     category: row.category,
     draft: row.draft,
+    welcome: row.welcome,
     font: isPostFont(row.font) ? row.font : DEFAULT_POST_FONT,
     cover: row.cover ?? "",
     readingTime: row.readingTime,
@@ -116,16 +121,26 @@ function toPost(row: PostRow): Post {
   }
 }
 
-export async function getAllPosts(options?: {
-  viewerId?: string | null
-}): Promise<Post[]> {
+export async function getAllPosts(): Promise<Post[]> {
+  const rows = await prisma.post.findMany({
+    where: { draft: false, welcome: false },
+    include: authorSelect,
+    orderBy: [{ date: "desc" }, { title: "asc" }],
+  })
+
+  return rows.map(toPost)
+}
+
+export async function getPostsByAuthor(
+  authorId: string,
+  options?: { viewerId?: string | null }
+): Promise<Post[]> {
   const viewerId = options?.viewerId ?? null
   const rows = await prisma.post.findMany({
-    where: viewerId
-      ? {
-          OR: [{ draft: false }, { authorId: viewerId }],
-        }
-      : { draft: false },
+    where: {
+      authorId,
+      ...(viewerId === authorId ? {} : { draft: false }),
+    },
     include: authorSelect,
     orderBy: [{ date: "desc" }, { title: "asc" }],
   })
@@ -187,6 +202,7 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     category: input.category || "Writing",
     tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     draft: Boolean(input.draft),
+    welcome: false,
     font: input.font && isPostFont(input.font) ? input.font : DEFAULT_POST_FONT,
     cover: cover || null,
     content: input.content.trim(),

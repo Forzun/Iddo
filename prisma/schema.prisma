@@ -18,6 +18,7 @@ model User {
   email         String
   emailVerified Boolean   @default(false)
   image         String?
+  handle        String?   @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -38,6 +39,7 @@ model Post {
   category    String   @default("Writing")
   tags        String[] @default([])
   draft       Boolean  @default(false)
+  welcome     Boolean  @default(false)
   font        String   @default("sans")
   cover       String?
   readingTime Int      @default(1)

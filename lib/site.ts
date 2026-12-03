@@ -1,8 +1,8 @@
 export const siteConfig = {
   name: "Iddo",
-  title: "Iddo — notes, systems & ideas",
+  title: "Iddo — share your thoughts, projects & ideas",
   description:
-    "A personal notebook for blogs, system design breakdowns and half-baked ideas.",
+    "A personal notebook for thoughts, projects, and ideas — share your profile when you're ready.",
   author: "Iddo",
   url: "http://localhost:3000",
 }
