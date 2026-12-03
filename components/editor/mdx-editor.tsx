@@ -548,7 +548,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
                             alt=""
                             width={28}
                             height={28}
-                            className="size-full object-cover rounded-md"
+                            className="rounded-md"
                           />
             </Link>
             <span className="hidden h-4 w-px bg-border sm:block" />
