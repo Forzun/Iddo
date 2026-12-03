@@ -477,7 +477,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     setError(null)
 
     try {
-      const response = await fetch("/api/posts", {
+      const response = await fetch("/https://iddo-sable.vercel.app/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
