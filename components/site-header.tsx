@@ -19,6 +19,7 @@ export function SiteHeader() {
               alt=""
               width={28}
               height={28}
+              className="rounded-md"
             />
           </span>
           <span className="text-[17px] font-semibold tracking-tight">
