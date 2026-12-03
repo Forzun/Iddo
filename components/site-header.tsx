@@ -3,6 +3,7 @@ import { Link } from "next-view-transitions"
 import { PenLine } from "lucide-react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
+import { AuthButton } from "@/components/auth-button"
 import { buttonVariants } from "@/components/interior/button"
 import { siteConfig } from "@/lib/site"
 import { cn } from "@/lib/utils"
@@ -27,6 +28,7 @@ export function SiteHeader() {
         </Link>
 
         <div className="flex items-center gap-1.5">
+          <AuthButton />
           <ThemeToggle />
           <Link
             href="/write"

@@ -27,7 +27,6 @@ import {
   PenLine,
   Quote,
   Save,
-  Sparkles,
   Tag,
   Trash2,
   Type,

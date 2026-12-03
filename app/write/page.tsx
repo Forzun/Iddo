@@ -1,7 +1,10 @@
+import { notFound, redirect } from "next/navigation"
+
 import {
   MdxEditor,
   type EditorInitialPost,
 } from "@/components/editor/mdx-editor"
+import { getServerSession } from "@/lib/auth-server"
 import { getPost } from "@/lib/posts"
 
 export const dynamic = "force-dynamic"
@@ -16,7 +19,17 @@ export default async function WritePage({
   searchParams: Promise<{ slug?: string }>
 }) {
   const { slug } = await searchParams
+  const session = await getServerSession()
+
+  if (!session) {
+    redirect("/")
+  }
+
   const post = slug ? await getPost(slug) : null
+
+  if (slug && (!post || post.meta.authorId !== session.user.id)) {
+    notFound()
+  }
 
   const initial: EditorInitialPost | null = post
     ? {

@@ -25,15 +25,26 @@ function formatDate(date: string) {
   return `${month} ${parsed.getDate()}, ${year}`
 }
 
-function AuthorBadge() {
+function AuthorBadge({ author }: { author: PostMeta["author"] }) {
+  const name = author?.name ?? siteConfig.author
+  const initial = name.charAt(0).toUpperCase()
+
   return (
     <div className="flex items-center gap-1.5">
-      <span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background ring-2 ring-background">
-        {siteConfig.author.charAt(0).toUpperCase()}
+      <span className="relative grid size-5 place-items-center overflow-hidden rounded-full bg-foreground text-[10px] font-bold text-background ring-2 ring-background">
+        {author?.image ? (
+          <Image
+            src={author.image}
+            alt=""
+            fill
+            sizes="20px"
+            className="object-cover"
+          />
+        ) : (
+          initial
+        )}
       </span>
-      <span className="font-medium text-foreground/85">
-        {siteConfig.author}
-      </span>
+      <span className="font-medium text-foreground/85">{name}</span>
       <BadgeCheck
         className="size-3.5 text-muted-foreground"
         strokeWidth={2.5}
@@ -485,7 +496,7 @@ export function PostFeed({ posts }: { posts: PostMeta[] }) {
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                      <AuthorBadge />
+                      <AuthorBadge author={post.author} />
                       <span className="text-border">/</span>
                       <span>{formatDate(post.date)}</span>
                       <span className="inline-flex items-center gap-1">

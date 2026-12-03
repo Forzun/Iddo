@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 
 import { countImages, MAX_IMAGES } from "@/lib/images"
 import { isPostFont } from "@/lib/fonts"
-import { postExists, savePost, slugify } from "@/lib/posts"
+import { getRequestSession } from "@/lib/auth-server"
+import { getPost, postExists, savePost, slugify } from "@/lib/posts"
 
 export const runtime = "nodejs"
 
@@ -22,6 +23,15 @@ function toStringArray(value: unknown): string[] {
 }
 
 export async function POST(request: Request) {
+  const session = await getRequestSession(request)
+
+  if (!session) {
+    return NextResponse.json(
+      { error: "You must be signed in to save an entry." },
+      { status: 401 }
+    )
+  }
+
   let body: Record<string, unknown>
 
   try {
@@ -58,6 +68,24 @@ export async function POST(request: Request) {
     )
   }
 
+  if (previousSlug) {
+    const existing = await getPost(previousSlug)
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "That entry no longer exists." },
+        { status: 404 }
+      )
+    }
+
+    if (existing.meta.authorId !== session.user.id) {
+      return NextResponse.json(
+        { error: "You can only edit your own entries." },
+        { status: 403 }
+      )
+    }
+  }
+
   const editingSameSlug = previousSlug === slug
 
   if (!editingSameSlug && (await postExists(slug))) {
@@ -79,17 +107,20 @@ export async function POST(request: Request) {
       cover: typeof body.cover === "string" ? body.cover : "",
       tags: toStringArray(body.tags),
       content,
+      authorId: session.user.id,
       previousSlug,
     })
 
     return NextResponse.json({ ok: true, post: meta })
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Could not save the entry.",
-      },
-      { status: 500 }
-    )
+    const message =
+      error instanceof Error ? error.message : "Could not save the entry."
+    const status = message.includes("already exists")
+      ? 409
+      : message.includes("own entries")
+        ? 403
+        : 500
+
+    return NextResponse.json({ error: message }, { status })
   }
 }

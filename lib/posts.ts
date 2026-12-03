@@ -1,14 +1,15 @@
-import fs from "node:fs/promises"
-import path from "node:path"
-import matter from "gray-matter"
-
+import { prisma } from "@/lib/prisma"
 import { countImages, MAX_IMAGES } from "@/lib/images"
 import { DEFAULT_POST_FONT, isPostFont, type PostFont } from "@/lib/fonts"
 import { isValidSlug, slugify } from "@/lib/slug"
 
 export { isValidSlug, slugify } from "@/lib/slug"
 
-export const POSTS_DIR = path.join(process.cwd(), "content", "posts")
+export type PostAuthor = {
+  id: string
+  name: string
+  image: string | null
+}
 
 export type PostMeta = {
   slug: string
@@ -21,6 +22,8 @@ export type PostMeta = {
   font: PostFont
   cover: string
   readingTime: number
+  authorId: string | null
+  author: PostAuthor | null
 }
 
 export type Post = {
@@ -39,40 +42,44 @@ export type PostInput = {
   font?: PostFont
   cover?: string
   content: string
+  authorId: string
   previousSlug?: string
 }
 
-function toDateString(value: unknown): string {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10)
-  }
-
-  if (typeof value === "string" && value.length > 0) {
-    const parsed = new Date(value)
-
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10)
-    }
-
-    return value
-  }
-
-  return new Date().toISOString().slice(0, 10)
+type PostRow = {
+  slug: string
+  title: string
+  description: string
+  content: string
+  date: Date
+  tags: string[]
+  category: string
+  draft: boolean
+  font: string
+  cover: string | null
+  readingTime: number
+  authorId: string | null
+  author: PostAuthor | null
 }
 
-function toStringArray(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item).trim()).filter(Boolean)
-  }
+const authorSelect = {
+  author: {
+    select: {
+      id: true,
+      name: true,
+      image: true,
+    },
+  },
+} as const
 
-  if (typeof value === "string") {
-    return value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean)
-  }
+function toDateString(value: Date): string {
+  return value.toISOString().slice(0, 10)
+}
 
-  return []
+function toDate(value: string): Date {
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
 }
 
 export function readingTime(content: string): number {
@@ -85,51 +92,45 @@ export function readingTime(content: string): number {
   return Math.max(1, Math.round(words / 200))
 }
 
-function parsePost(slug: string, raw: string): Post {
-  const { data, content } = matter(raw)
-
+function toPostMeta(row: PostRow): PostMeta {
   return {
-    meta: {
-      slug,
-      title: typeof data.title === "string" ? data.title : slug,
-      description: typeof data.description === "string" ? data.description : "",
-      date: toDateString(data.date),
-      tags: toStringArray(data.tags),
-      category: typeof data.category === "string" ? data.category : "Writing",
-      draft: data.draft === true,
-      font: isPostFont(data.font) ? data.font : DEFAULT_POST_FONT,
-      cover: typeof data.cover === "string" ? data.cover : "",
-      readingTime: readingTime(content),
-    },
-    content: content.trim(),
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    date: toDateString(row.date),
+    tags: row.tags,
+    category: row.category,
+    draft: row.draft,
+    font: isPostFont(row.font) ? row.font : DEFAULT_POST_FONT,
+    cover: row.cover ?? "",
+    readingTime: row.readingTime,
+    authorId: row.authorId,
+    author: row.author,
   }
 }
 
-export async function getAllPosts(): Promise<Post[]> {
-  let files: string[]
-
-  try {
-    files = await fs.readdir(POSTS_DIR)
-  } catch {
-    return []
+function toPost(row: PostRow): Post {
+  return {
+    meta: toPostMeta(row),
+    content: row.content,
   }
+}
 
-  const posts = await Promise.all(
-    files
-      .filter((file) => file.endsWith(".mdx"))
-      .map(async (file) => {
-        const slug = file.replace(/\.mdx$/, "")
-        const raw = await fs.readFile(path.join(POSTS_DIR, file), "utf8")
-
-        return parsePost(slug, raw)
-      })
-  )
-
-  return posts.sort((a, b) => {
-    const byDate = b.meta.date.localeCompare(a.meta.date)
-
-    return byDate !== 0 ? byDate : a.meta.title.localeCompare(b.meta.title)
+export async function getAllPosts(options?: {
+  viewerId?: string | null
+}): Promise<Post[]> {
+  const viewerId = options?.viewerId ?? null
+  const rows = await prisma.post.findMany({
+    where: viewerId
+      ? {
+          OR: [{ draft: false }, { authorId: viewerId }],
+        }
+      : { draft: false },
+    include: authorSelect,
+    orderBy: [{ date: "desc" }, { title: "asc" }],
   })
+
+  return rows.map(toPost)
 }
 
 export async function getPost(slug: string): Promise<Post | null> {
@@ -137,13 +138,12 @@ export async function getPost(slug: string): Promise<Post | null> {
     return null
   }
 
-  try {
-    const raw = await fs.readFile(path.join(POSTS_DIR, `${slug}.mdx`), "utf8")
+  const row = await prisma.post.findUnique({
+    where: { slug },
+    include: authorSelect,
+  })
 
-    return parsePost(slug, raw)
-  } catch {
-    return null
-  }
+  return row ? toPost(row) : null
 }
 
 export async function postExists(slug: string): Promise<boolean> {
@@ -151,13 +151,12 @@ export async function postExists(slug: string): Promise<boolean> {
     return false
   }
 
-  try {
-    await fs.access(path.join(POSTS_DIR, `${slug}.mdx`))
+  const row = await prisma.post.findUnique({
+    where: { slug },
+    select: { id: true },
+  })
 
-    return true
-  } catch {
-    return false
-  }
+  return Boolean(row)
 }
 
 export async function savePost(input: PostInput): Promise<PostMeta> {
@@ -171,55 +170,99 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     throw new Error("A title is required.")
   }
 
+  if (!input.authorId) {
+    throw new Error("You must be signed in to save an entry.")
+  }
+
   if (countImages(input.content) > MAX_IMAGES) {
     throw new Error(`Entries can include up to ${MAX_IMAGES} images.`)
   }
 
-  await fs.mkdir(POSTS_DIR, { recursive: true })
-
   const cover = input.cover?.trim() ?? ""
-
-  const frontmatter = {
+  const data = {
+    slug,
     title: input.title.trim(),
     description: input.description.trim(),
-    date: toDateString(input.date),
+    date: toDate(input.date),
     category: input.category || "Writing",
     tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     draft: Boolean(input.draft),
     font: input.font && isPostFont(input.font) ? input.font : DEFAULT_POST_FONT,
-    ...(cover ? { cover } : {}),
-  }
-
-  const file = matter.stringify(input.content.trim() + "\n", frontmatter)
-
-  await fs.writeFile(path.join(POSTS_DIR, `${slug}.mdx`), file, "utf8")
-
-  if (input.previousSlug && input.previousSlug !== slug) {
-    await deletePost(input.previousSlug)
-  }
-
-  return {
-    slug,
-    title: frontmatter.title,
-    description: frontmatter.description,
-    date: frontmatter.date,
-    tags: frontmatter.tags,
-    category: frontmatter.category,
-    draft: frontmatter.draft,
-    font: frontmatter.font,
-    cover,
+    cover: cover || null,
+    content: input.content.trim(),
     readingTime: readingTime(input.content),
+  }
+
+  try {
+    if (input.previousSlug) {
+      const existing = await prisma.post.findUnique({
+        where: { slug: input.previousSlug },
+        select: { id: true, authorId: true },
+      })
+
+      if (!existing) {
+        throw new Error("That entry no longer exists.")
+      }
+
+      if (existing.authorId !== input.authorId) {
+        throw new Error("You can only edit your own entries.")
+      }
+
+      if (slug !== input.previousSlug && (await postExists(slug))) {
+        throw new Error(`An entry with the slug "${slug}" already exists.`)
+      }
+
+      const row = await prisma.post.update({
+        where: { id: existing.id },
+        data,
+        include: authorSelect,
+      })
+
+      return toPostMeta(row)
+    }
+
+    if (await postExists(slug)) {
+      throw new Error(`An entry with the slug "${slug}" already exists.`)
+    }
+
+    const row = await prisma.post.create({
+      data: {
+        ...data,
+        authorId: input.authorId,
+      },
+      include: authorSelect,
+    })
+
+    return toPostMeta(row)
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") {
+      throw new Error(`An entry with the slug "${slug}" already exists.`)
+    }
+
+    throw error
   }
 }
 
-export async function deletePost(slug: string): Promise<void> {
+export async function deletePost(
+  slug: string,
+  authorId: string
+): Promise<void> {
   if (!isValidSlug(slug)) {
     return
   }
 
-  try {
-    await fs.unlink(path.join(POSTS_DIR, `${slug}.mdx`))
-  } catch {
-    // File already gone.
+  const existing = await prisma.post.findUnique({
+    where: { slug },
+    select: { id: true, authorId: true },
+  })
+
+  if (!existing) {
+    return
   }
+
+  if (existing.authorId !== authorId) {
+    throw new Error("You can only delete your own entries.")
+  }
+
+  await prisma.post.delete({ where: { id: existing.id } })
 }

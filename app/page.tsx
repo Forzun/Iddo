@@ -2,6 +2,7 @@ import { FileText } from "lucide-react"
 
 import { PostFeed } from "@/components/post-feed"
 import { SiteHeader } from "@/components/site-header"
+import { getServerSession } from "@/lib/auth-server"
 import { getAllPosts } from "@/lib/posts"
 import { siteConfig } from "@/lib/site"
 
@@ -12,7 +13,8 @@ export const metadata = {
 }
 
 export default async function Page() {
-  const posts = await getAllPosts()
+  const session = await getServerSession()
+  const posts = await getAllPosts({ viewerId: session?.user.id })
 
   return (
     <div className="min-h-svh overflow-x-clip">

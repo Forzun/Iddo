@@ -7,7 +7,9 @@ import { Mdx } from "@/components/mdx-remote"
 import { PostReader } from "@/components/post-reader"
 import { SiteHeader } from "@/components/site-header"
 import { buttonVariants } from "@/components/interior/button"
+import { getServerSession } from "@/lib/auth-server"
 import { getAllPosts, getPost } from "@/lib/posts"
+import { siteConfig } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
@@ -33,8 +35,12 @@ export async function generateMetadata({
 }) {
   const { slug } = await params
   const post = await getPost(slug)
+  const session = await getServerSession()
 
-  if (!post) {
+  if (
+    !post ||
+    (post.meta.draft && post.meta.authorId !== session?.user.id)
+  ) {
     return { title: "Not found" }
   }
 
@@ -51,12 +57,18 @@ export default async function PostPage({
 }) {
   const { slug } = await params
   const post = await getPost(slug)
+  const session = await getServerSession()
 
   if (!post) {
     notFound()
   }
 
-  const posts = await getAllPosts()
+  if (post.meta.draft && post.meta.authorId !== session?.user.id) {
+    notFound()
+  }
+
+  const isOwner = Boolean(session && post.meta.authorId === session.user.id)
+  const posts = await getAllPosts({ viewerId: session?.user.id })
   const currentIndex = posts.findIndex((item) => item.meta.slug === slug)
   const newer = currentIndex > 0 ? posts[currentIndex - 1] : null
   const older =
@@ -77,16 +89,18 @@ export default async function PostPage({
             <ArrowLeft className="size-4" />
             All entries
           </Link>
-          <Link
-            href={`/write?slug=${post.meta.slug}`}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5 rounded-full"
-            )}
-          >
-            <PenLine className="size-3.5" />
-            Edit
-          </Link>
+          {isOwner ? (
+            <Link
+              href={`/write?slug=${post.meta.slug}`}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "gap-1.5 rounded-full"
+              )}
+            >
+              <PenLine className="size-3.5" />
+              Edit
+            </Link>
+          ) : null}
         </div>
 
         {post.meta.cover ? (
@@ -107,6 +121,21 @@ export default async function PostPage({
             <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-medium text-foreground/80">
               {post.meta.category}
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              {post.meta.author?.image ? (
+                <span className="relative size-4 overflow-hidden rounded-full bg-muted">
+                  <Image
+                    src={post.meta.author.image}
+                    alt=""
+                    fill
+                    sizes="16px"
+                    className="object-cover"
+                  />
+                </span>
+              ) : null}
+              {post.meta.author?.name ?? siteConfig.author}
+            </span>
+            <span className="text-border">•</span>
             <span>{formatDate(post.meta.date)}</span>
             <span className="text-border">•</span>
             <span className="inline-flex items-center gap-1">

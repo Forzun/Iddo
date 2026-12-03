@@ -9,6 +9,7 @@ import {
   isAllowedImageType,
   type ImageType,
 } from "@/lib/images"
+import { getRequestSession } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
@@ -52,6 +53,15 @@ function matchesSignature(bytes: Uint8Array, type: ImageType) {
 }
 
 export async function POST(request: Request) {
+  const session = await getRequestSession(request)
+
+  if (!session) {
+    return NextResponse.json(
+      { error: "You must be signed in to upload images." },
+      { status: 401 }
+    )
+  }
+
   const declaredLength = Number(request.headers.get("content-length") ?? "0")
 
   if (declaredLength > MAX_IMAGE_BYTES + 1024 * 1024) {
