@@ -1,4 +1,5 @@
 import Image from "next/image"
+import NextLink from "next/link"
 import { Link } from "next-view-transitions"
 import { PenLine } from "lucide-react"
 
@@ -30,7 +31,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-1.5">
           <AuthButton />
           <ThemeToggle />
-          <Link
+          <NextLink
             href="/write"
             className={cn(
               buttonVariants({ size: "sm" }),
@@ -39,7 +40,7 @@ export function SiteHeader() {
           >
             <PenLine className="size-3.5" />
             New stuff
-          </Link>
+          </NextLink>
         </div>
       </div>
     </header>

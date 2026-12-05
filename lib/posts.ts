@@ -22,6 +22,7 @@ export type PostMeta = {
   tags: string[]
   category: string
   draft: boolean
+  locked: boolean
   welcome: boolean
   font: PostFont
   cover: string
@@ -43,6 +44,7 @@ export type PostInput = {
   tags: string[]
   category: string
   draft: boolean
+  locked?: boolean
   font?: PostFont
   cover?: string
   content: string
@@ -59,6 +61,7 @@ type PostRow = {
   tags: string[]
   category: string
   draft: boolean
+  locked: boolean
   welcome: boolean
   font: string
   cover: string | null
@@ -114,6 +117,7 @@ function toPostMeta(row: PostRow): PostMeta {
     tags: row.tags,
     category: row.category,
     draft: row.draft,
+    locked: row.locked,
     welcome: row.welcome,
     font: isPostFont(row.font) ? row.font : DEFAULT_POST_FONT,
     cover: row.cover ?? "",
@@ -132,7 +136,7 @@ function toPost(row: PostRow): Post {
 
 export async function getAllPosts(): Promise<Post[]> {
   const rows = await prisma.post.findMany({
-    where: { draft: false, welcome: false },
+    where: { draft: false, locked: false, welcome: false },
     include: authorSelect,
     orderBy: [{ date: "desc" }, { title: "asc" }],
   })
@@ -148,7 +152,7 @@ export async function getPostsByAuthor(
   const rows = await prisma.post.findMany({
     where: {
       authorId,
-      ...(viewerId === authorId ? {} : { draft: false }),
+      ...(viewerId === authorId ? {} : { draft: false, locked: false }),
     },
     include: authorSelect,
     orderBy: [{ date: "desc" }, { title: "asc" }],
@@ -211,6 +215,7 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     category: input.category || "Writing",
     tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     draft: Boolean(input.draft),
+    locked: Boolean(input.locked),
     welcome: false,
     font: input.font && isPostFont(input.font) ? input.font : DEFAULT_POST_FONT,
     cover: cover || null,

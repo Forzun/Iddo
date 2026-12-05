@@ -12,6 +12,7 @@ This is your first entry. Edit it, delete it, or use it as a starting point.
 
 - **Write** — choose **New stuff** to open the editor.
 - **Publish** — leave **Draft** off when you want other people to see an entry.
+- **Lock** — mark an entry **Locked** to keep it private while you work.
 - **Share** — open your profile from the avatar menu and copy the link. Anyone with it can see your published entries.
 - **Own it** — only you can edit or delete your entries.
 

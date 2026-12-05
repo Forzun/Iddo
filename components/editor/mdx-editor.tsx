@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import Image from "next/image"
-import { Link, useTransitionRouter } from "next-view-transitions"
+import { useRouter } from "next/navigation"
 import { evaluate } from "@mdx-js/mdx"
 import { upload } from "@vercel/blob/client"
 import * as runtime from "react/jsx-runtime"
@@ -24,6 +25,7 @@ import {
   Link2,
   List,
   Loader2,
+  LockKeyhole,
   Minus,
   PenLine,
   Quote,
@@ -56,6 +58,7 @@ export type EditorInitialPost = {
   tags: string[]
   category: string
   draft: boolean
+  locked: boolean
   font: PostFont
   cover: string
   content: string
@@ -109,7 +112,7 @@ function FormatButton({
 }
 
 export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
-  const router = useTransitionRouter()
+  const router = useRouter()
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const imageInputRef = React.useRef<HTMLInputElement>(null)
   const coverInputRef = React.useRef<HTMLInputElement>(null)
@@ -123,6 +126,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
   const [tagsText, setTagsText] = React.useState(initial?.tags.join(", ") ?? "")
   const [slug, setSlug] = React.useState(initial?.slug ?? "")
   const [draft, setDraft] = React.useState(initial?.draft ?? false)
+  const [locked, setLocked] = React.useState(initial?.locked ?? false)
   const [font, setFont] = React.useState<PostFont>(initial?.font ?? "sans")
   const [cover, setCover] = React.useState(initial?.cover ?? "")
   const [content, setContent] = React.useState(initial?.content ?? STARTER)
@@ -166,6 +170,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     tagsText,
     slug,
     draft,
+    locked,
     font,
     cover,
     content,
@@ -475,7 +480,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     setError(null)
 
     try {
-      const response = await fetch("/https://iddo-sable.vercel.app/api/posts", {
+      const response = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -486,6 +491,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
           tags,
           slug,
           draft,
+          locked,
           font,
           cover,
           content,
@@ -797,6 +803,23 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
               className="size-3.5 accent-foreground"
             />
             Draft
+          </label>
+
+          <label
+            title="Only you can see this entry"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border/60 bg-card/50 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <input
+              type="checkbox"
+              checked={locked}
+              onChange={(event) => {
+                setLocked(event.target.checked)
+                setSaved(false)
+              }}
+              className="size-3.5 accent-foreground"
+            />
+            <LockKeyhole className="size-3.5" />
+            Locked
           </label>
         </div>
 

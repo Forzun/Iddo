@@ -103,6 +103,7 @@ export async function POST(request: Request) {
       category: typeof body.category === "string" ? body.category : "Writing",
       date: typeof body.date === "string" ? body.date : "",
       draft: body.draft === true,
+      locked: body.locked === true,
       font: isPostFont(body.font) ? body.font : undefined,
       cover: typeof body.cover === "string" ? body.cover : "",
       tags: toStringArray(body.tags),

@@ -1,7 +1,8 @@
 import Image from "next/image"
+import NextLink from "next/link"
 import { Link } from "next-view-transitions"
 import { notFound } from "next/navigation"
-import { ArrowLeft, Clock, PenLine } from "lucide-react"
+import { ArrowLeft, Clock, LockKeyhole, PenLine } from "lucide-react"
 
 import { Mdx } from "@/components/mdx-remote"
 import { PostReader } from "@/components/post-reader"
@@ -39,7 +40,8 @@ export async function generateMetadata({
 
   if (
     !post ||
-    (post.meta.draft && post.meta.authorId !== session?.user.id)
+    ((post.meta.draft || post.meta.locked) &&
+      post.meta.authorId !== session?.user.id)
   ) {
     return { title: "Not found" }
   }
@@ -63,7 +65,10 @@ export default async function PostPage({
     notFound()
   }
 
-  if (post.meta.draft && post.meta.authorId !== session?.user.id) {
+  if (
+    (post.meta.draft || post.meta.locked) &&
+    post.meta.authorId !== session?.user.id
+  ) {
     notFound()
   }
 
@@ -92,7 +97,7 @@ export default async function PostPage({
             All entries
           </Link>
           {isOwner ? (
-            <Link
+            <NextLink
               href={`/write?slug=${post.meta.slug}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
@@ -101,7 +106,7 @@ export default async function PostPage({
             >
               <PenLine className="size-3.5" />
               Edit
-            </Link>
+            </NextLink>
           ) : null}
         </div>
 
@@ -167,6 +172,12 @@ export default async function PostPage({
             {post.meta.draft ? (
               <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                 Draft
+              </span>
+            ) : null}
+            {post.meta.locked ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <LockKeyhole className="size-2.5" />
+                Locked
               </span>
             ) : null}
           </div>

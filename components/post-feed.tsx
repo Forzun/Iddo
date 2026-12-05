@@ -4,7 +4,14 @@ import * as React from "react"
 import Image from "next/image"
 import { Link } from "next-view-transitions"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { BadgeCheck, Clock, Search, SlidersHorizontal, X } from "lucide-react"
+import {
+  BadgeCheck,
+  Clock,
+  LockKeyhole,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react"
 
 import type { PostMeta } from "@/lib/posts"
 import { siteConfig } from "@/lib/site"
@@ -533,6 +540,12 @@ export function PostFeed({
                       {post.draft ? (
                         <span className="rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           Draft
+                        </span>
+                      ) : null}
+                      {post.locked ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          <LockKeyhole className="size-2.5" />
+                          Locked
                         </span>
                       ) : null}
                     </div>

@@ -39,6 +39,7 @@ model Post {
   category    String   @default("Writing")
   tags        String[] @default([])
   draft       Boolean  @default(false)
+  locked      Boolean  @default(false)
   welcome     Boolean  @default(false)
   font        String   @default("sans")
   cover       String?
@@ -51,6 +52,7 @@ model Post {
 
   @@index([authorId])
   @@index([draft])
+  @@index([locked])
   @@index([date])
   @@map("post")
 }
