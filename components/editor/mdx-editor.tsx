@@ -4,6 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import { Link, useTransitionRouter } from "next-view-transitions"
 import { evaluate } from "@mdx-js/mdx"
+import { upload } from "@vercel/blob/client"
 import * as runtime from "react/jsx-runtime"
 import remarkGfm from "remark-gfm"
 import {
@@ -38,6 +39,7 @@ import { POST_FONTS, type PostFont } from "@/lib/fonts"
 import {
   countImages,
   IMAGE_ACCEPT,
+  IMAGE_TYPES,
   isAllowedImageType,
   MAX_IMAGE_BYTES,
   MAX_IMAGES,
@@ -342,26 +344,22 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
     }
 
     try {
-      const form = new FormData()
-      form.append("file", file)
+      const blob = await upload(
+        `uploads/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`,
+        file,
+        {
+          access: "public",
+          handleUploadUrl: "/api/uploads",
+        }
+      )
 
-      const response = await fetch("/api/uploads", {
-        method: "POST",
-        body: form,
-      })
-      const data = (await response.json().catch(() => ({}))) as {
-        url?: string
-        error?: string
-      }
-
-      if (!response.ok || !data.url) {
-        setError(data.error ?? "Could not upload this image.")
-        return null
-      }
-
-      return data.url
-    } catch {
-      setError("Network error — is the dev server running?")
+      return blob.url
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error && uploadError.message
+          ? uploadError.message
+          : "Could not upload this image."
+      )
       return null
     }
   }

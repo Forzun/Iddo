@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { countImages, MAX_IMAGES } from "@/lib/images"
 import { DEFAULT_POST_FONT, isPostFont, type PostFont } from "@/lib/fonts"
+import { preparePostAssets, syncPostAssets } from "@/lib/post-assets"
 import { isValidSlug, slugify } from "@/lib/slug"
 import { siteConfig } from "@/lib/site"
 
@@ -216,6 +217,7 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
     content: input.content.trim(),
     readingTime: readingTime(input.content),
   }
+  const assets = await preparePostAssets(cover, data.content)
 
   try {
     if (input.previousSlug) {
@@ -236,10 +238,16 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
         throw new Error(`An entry with the slug "${slug}" already exists.`)
       }
 
-      const row = await prisma.post.update({
-        where: { id: existing.id },
-        data,
-        include: authorSelect,
+      const row = await prisma.$transaction(async (tx) => {
+        const updated = await tx.post.update({
+          where: { id: existing.id },
+          data,
+          include: authorSelect,
+        })
+
+        await syncPostAssets(tx, existing.id, assets)
+
+        return updated
       })
 
       return toPostMeta(row)
@@ -249,12 +257,18 @@ export async function savePost(input: PostInput): Promise<PostMeta> {
       throw new Error(`An entry with the slug "${slug}" already exists.`)
     }
 
-    const row = await prisma.post.create({
-      data: {
-        ...data,
-        authorId: input.authorId,
-      },
-      include: authorSelect,
+    const row = await prisma.$transaction(async (tx) => {
+      const created = await tx.post.create({
+        data: {
+          ...data,
+          authorId: input.authorId,
+        },
+        include: authorSelect,
+      })
+
+      await syncPostAssets(tx, created.id, assets)
+
+      return created
     })
 
     return toPostMeta(row)

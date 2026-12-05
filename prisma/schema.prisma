@@ -45,6 +45,7 @@ model Post {
   readingTime Int      @default(1)
   authorId    String?
   author      User?    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  assets      PostAsset[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -52,6 +53,20 @@ model Post {
   @@index([draft])
   @@index([date])
   @@map("post")
+}
+
+model PostAsset {
+  id          String   @id @default(cuid())
+  postId      String
+  url         String
+  pathname    String
+  contentType String
+  size        Int
+  createdAt   DateTime @default(now())
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, pathname])
+  @@map("post_asset")
 }
 
 model Session {

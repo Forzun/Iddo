@@ -1,138 +1,65 @@
-import { randomUUID } from "node:crypto"
-import fs from "node:fs/promises"
-import path from "node:path"
+import {
+  handleUpload,
+  type HandleUploadBody,
+} from "@vercel/blob/client"
 import { NextResponse } from "next/server"
 
+import { getRequestSession } from "@/lib/auth-server"
 import {
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
-  isAllowedImageType,
-  type ImageType,
+  UPLOAD_NAME_PATTERN,
 } from "@/lib/images"
-import { getRequestSession } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
-const UPLOADS_DIR = path.join(process.cwd(), "content", "uploads")
-
-function ascii(bytes: Uint8Array, start: number, length: number) {
-  return String.fromCharCode(...bytes.subarray(start, start + length))
-}
-
-function matchesSignature(bytes: Uint8Array, type: ImageType) {
-  switch (type) {
-    case "image/png":
-      return (
-        bytes.length >= 4 && bytes[0] === 0x89 && ascii(bytes, 1, 3) === "PNG"
-      )
-    case "image/jpeg":
-    case "image/jpg":
-      return (
-        bytes.length >= 3 &&
-        bytes[0] === 0xff &&
-        bytes[1] === 0xd8 &&
-        bytes[2] === 0xff
-      )
-    case "image/gif":
-      return bytes.length >= 4 && ascii(bytes, 0, 4) === "GIF8"
-    case "image/webp":
-      return (
-        bytes.length >= 12 &&
-        ascii(bytes, 0, 4) === "RIFF" &&
-        ascii(bytes, 8, 4) === "WEBP"
-      )
-    case "image/avif":
-      return (
-        bytes.length >= 12 &&
-        ascii(bytes, 4, 4) === "ftyp" &&
-        ["avif", "avis"].includes(ascii(bytes, 8, 4))
-      )
-    default:
-      return false
-  }
-}
-
 export async function POST(request: Request) {
-  const session = await getRequestSession(request)
-
-  if (!session) {
-    return NextResponse.json(
-      { error: "You must be signed in to upload images." },
-      { status: 401 }
-    )
-  }
-
-  const declaredLength = Number(request.headers.get("content-length") ?? "0")
-
-  if (declaredLength > MAX_IMAGE_BYTES + 1024 * 1024) {
-    return NextResponse.json(
-      { error: "That image is too large." },
-      { status: 413 }
-    )
-  }
-
-  let form: FormData
+  let body: HandleUploadBody
 
   try {
-    form = await request.formData()
+    body = (await request.json()) as HandleUploadBody
   } catch {
     return NextResponse.json(
-      { error: "Could not read the upload." },
+      { error: "Invalid upload request." },
       { status: 400 }
     )
   }
 
-  const file = form.get("file")
-
-  if (!file || typeof file === "string") {
-    return NextResponse.json(
-      { error: "Choose an image to upload." },
-      { status: 400 }
-    )
-  }
-
-  if (file.size === 0) {
-    return NextResponse.json({ error: "That image is empty." }, { status: 400 })
-  }
-
-  if (file.size > MAX_IMAGE_BYTES) {
-    return NextResponse.json(
-      {
-        error: `Images must be ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB or smaller.`,
-      },
-      { status: 413 }
-    )
-  }
-
-  if (!isAllowedImageType(file.type)) {
-    return NextResponse.json(
-      {
-        error: "Only PNG, JPEG, WebP, GIF, and AVIF images can be uploaded.",
-      },
-      { status: 415 }
-    )
-  }
-
-  const bytes = new Uint8Array(await file.arrayBuffer())
-
-  if (!matchesSignature(bytes, file.type)) {
-    return NextResponse.json(
-      { error: "That file does not look like a valid image." },
-      { status: 415 }
-    )
-  }
-
   try {
-    await fs.mkdir(UPLOADS_DIR, { recursive: true })
+    const response = await handleUpload({
+      body,
+      request,
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+      onBeforeGenerateToken: async (pathname) => {
+        const session = await getRequestSession(request)
 
-    const name = `${randomUUID()}.${IMAGE_TYPES[file.type]}`
-    await fs.writeFile(path.join(UPLOADS_DIR, name), bytes)
+        if (!session) {
+          throw new Error("You must be signed in to upload images.")
+        }
 
-    return NextResponse.json({ url: `/api/uploads/${name}` })
-  } catch {
-    return NextResponse.json(
-      { error: "Could not save the image." },
-      { status: 500 }
-    )
+        const filename = pathname.startsWith("uploads/")
+          ? pathname.slice("uploads/".length)
+          : ""
+
+        if (!UPLOAD_NAME_PATTERN.test(filename)) {
+          throw new Error("Invalid upload path.")
+        }
+
+        return {
+          allowedContentTypes: Object.keys(IMAGE_TYPES),
+          maximumSizeInBytes: MAX_IMAGE_BYTES,
+          addRandomSuffix: false,
+          tokenPayload: session.user.id,
+        }
+      },
+    })
+
+    return NextResponse.json(response)
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not start the upload."
+    const status = message.includes("signed in") ? 401 : 400
+
+    return NextResponse.json({ error: message }, { status })
   }
 }
