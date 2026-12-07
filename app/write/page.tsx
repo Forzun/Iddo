@@ -1,4 +1,4 @@
-import { Link } from "next-view-transitions"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, PenLine } from "lucide-react"
 
@@ -23,7 +23,10 @@ export default async function WritePage({
   searchParams: Promise<{ slug?: string }>
 }) {
   const { slug } = await searchParams
-  const session = await getServerSession()
+  const [session, post] = await Promise.all([
+    getServerSession(),
+    slug ? getPost(slug) : Promise.resolve(null),
+  ])
   const signInCallback = slug ? `/write?slug=${encodeURIComponent(slug)}` : "/write"
 
   if (!session) {
@@ -55,8 +58,6 @@ export default async function WritePage({
       </div>
     )
   }
-
-  const post = slug ? await getPost(slug) : null
 
   if (slug && (!post || post.meta.authorId !== session.user.id)) {
     notFound()

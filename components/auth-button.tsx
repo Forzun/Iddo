@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { Link } from "next-view-transitions"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Loader2, LogIn, LogOut } from "lucide-react"
 

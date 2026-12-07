@@ -1,6 +1,6 @@
+import { ViewTransition } from "react"
 import Image from "next/image"
-import NextLink from "next/link"
-import { Link } from "next-view-transitions"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, Clock, LockKeyhole, PenLine } from "lucide-react"
 
@@ -35,8 +35,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const post = await getPost(slug)
-  const session = await getServerSession()
+  const [post, session] = await Promise.all([getPost(slug), getServerSession()])
 
   if (
     !post ||
@@ -58,8 +57,7 @@ export default async function PostPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const post = await getPost(slug)
-  const session = await getServerSession()
+  const [post, session] = await Promise.all([getPost(slug), getServerSession()])
 
   if (!post) {
     notFound()
@@ -97,7 +95,7 @@ export default async function PostPage({
             All entries
           </Link>
           {isOwner ? (
-            <NextLink
+            <Link
               href={`/write?slug=${post.meta.slug}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
@@ -106,7 +104,7 @@ export default async function PostPage({
             >
               <PenLine className="size-3.5" />
               Edit
-            </NextLink>
+            </Link>
           ) : null}
         </div>
 
@@ -182,9 +180,15 @@ export default async function PostPage({
             ) : null}
           </div>
 
-          <h1 className="mt-4 text-[34px] leading-tight font-semibold tracking-[-0.03em] sm:text-[40px]">
-            {post.meta.title}
-          </h1>
+          <ViewTransition
+            name={`post-title-${post.meta.slug}`}
+            share="morph"
+            default="none"
+          >
+            <h1 className="mt-4 text-[34px] leading-tight font-semibold tracking-[-0.03em] sm:text-[40px]">
+              {post.meta.title}
+            </h1>
+          </ViewTransition>
           <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
             {post.meta.description}
           </p>

@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
+import { ViewTransition } from "react"
 import Image from "next/image"
-import { Link } from "next-view-transitions"
+import Link from "next/link"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   BadgeCheck,
@@ -513,9 +514,15 @@ export function PostFeed({
 
                 <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
-                      {post.title}
-                    </h2>
+                    <ViewTransition
+                      name={`post-title-${post.slug}`}
+                      share="morph"
+                      default="none"
+                    >
+                      <h2 className="text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-foreground">
+                        {post.title}
+                      </h2>
+                    </ViewTransition>
                     <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                       {post.description}
                     </p>

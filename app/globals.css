@@ -378,6 +378,20 @@
   opacity: 0.65;
 }
 
+::view-transition-group(.morph) {
+  animation-duration: 320ms;
+}
+
+::view-transition-image-pair(.morph) {
+  animation-name: iddo-morph;
+}
+
+@keyframes iddo-morph {
+  30% {
+    filter: blur(2px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

@@ -1,5 +1,5 @@
 import Image from "next/image"
-import { Link } from "next-view-transitions"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { FileText, PenLine } from "lucide-react"
 
@@ -45,13 +45,15 @@ export default async function ProfilePage({
   params: Promise<{ handle: string }>
 }) {
   const { handle } = await params
-  const profile = await getProfileByHandle(handle)
+  const [profile, session] = await Promise.all([
+    getProfileByHandle(handle),
+    getServerSession(),
+  ])
 
   if (!profile) {
     notFound()
   }
 
-  const session = await getServerSession()
   const isOwner = session?.user.id === profile.id
   const posts = await getPostsByAuthor(profile.id, {
     viewerId: session?.user.id,
