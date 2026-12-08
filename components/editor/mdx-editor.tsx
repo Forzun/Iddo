@@ -337,7 +337,7 @@ export function MdxEditor({ initial }: { initial: EditorInitialPost | null }) {
 
   async function uploadImage(file: File): Promise<string | null> {
     if (!isAllowedImageType(file.type)) {
-      setError("Only PNG, JPEG, WebP, GIF, and AVIF images can be uploaded.")
+      setError("Only PNG, JPEG, WebP, and AVIF images can be uploaded.")
       return null
     }
 
